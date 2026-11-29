@@ -5,7 +5,7 @@
 <h1 align="center">Tempest</h1>
 
 <p align="center"><b>Firmware modifications for popular handheld radios.</b><br>
-S-meter, band scope, waterfall, a third VFO, themes and more, flashed straight from your browser.</p>
+S-meter / S-Bar, band scope, waterfall, a third VFO, themes and more, flashed straight from your browser.</p>
 
 <p align="center"><a href="https://tempitor.github.io/Tempest/ha1g/"><b>Open the HA1G flasher</b></a> · <a href="https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md">HA1G guide</a></p>
 
@@ -29,8 +29,8 @@ number (for example `D020`), and each release says which build it contains.
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="docs/img/ha1g_single.png" alt="Single VFO with S-meter and band scope" width="100%"><br>
-<b>S-meter and band scope.</b> A signal bar from S1 to S9+40 with a reading such as <code>S6.3</code>, and a row of bars showing activity around your frequency. The scope only sweeps while your channel is quiet.</td>
+<td width="50%" valign="top"><img src="docs/img/ha1g_single.png" alt="Single VFO with S-meter / S-Bar and band scope" width="100%"><br>
+<b>S-meter / S-Bar and band scope.</b> A signal bar from S1 to S9+40 with a reading such as <code>S6.3</code>, and a row of bars showing activity around your frequency. The scope only sweeps while your channel is quiet.</td>
 <td width="50%" valign="top"><img src="docs/img/ha1g_waterfall.png" alt="Waterfall view with marker" width="100%"><br>
 <b>Waterfall.</b> A scrolling spectrum history with a marker that follows the strongest signal. In frequency mode, the knob moves the marker and <b>Menu</b> tunes to it. A long press on <code>0</code> cycles Bars, Waterfall and Off.</td>
 </tr>

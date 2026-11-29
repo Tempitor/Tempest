@@ -51,7 +51,7 @@ bootloader, not a fault.
 
 ## Features
 
-**S-meter.** A signal bar from S1 to S9+40 with a reading such as `S7` or `S9+12`. It shows a
+**S-meter / S-Bar.** A signal bar from S1 to S9+40 with a reading such as `S7` or `S9+12`. It shows a
 green **RX** badge while receiving. While transmitting, it shows a red bar for the power level,
 the battery voltage and a red **TX** badge.
 

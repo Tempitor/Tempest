@@ -15,7 +15,7 @@ The maintainer of each radio updates that radio's column when they ship a releas
 
 | Feature | HA1G | HA1UV | HA2 |
 |---|---|---|---|
-| S-meter, S1 to S9+40 with numeric reading and RX badge | v1.0.0 | planned | planned |
+| S-meter / S-Bar, S1 to S9+40 with numeric reading and RX badge | v1.0.0 | planned | planned |
 | TX power bar with battery voltage and TX badge | v1.0.0 | planned | planned |
 | Band scope around the current frequency, selectable width | v1.0.0 | planned | planned |
 | Waterfall with marker on the strongest signal | v1.0.0 | planned | planned |
