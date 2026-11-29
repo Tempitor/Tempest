@@ -24,6 +24,7 @@ The maintainer of each radio updates that radio's column when they ship a releas
 | 4-decimal frequency display | v1.0.0 | planned | planned |
 | Themes: Stock, Dark, Tactical | v1.0.0 | planned | planned |
 | Tempest boot logo | v1.0.0 | planned | planned |
+| Low Power Disp: display stays off on RX/TX, keys and knob wake it | v1.0.2 | planned | planned |
 
 ## VFOs and keys
 

@@ -1,6 +1,6 @@
 # Tempest HA1G source code
 
-This folder is the complete source of **Tempest HA1G v1.0.1 (build D022)**: the add-on code that
+This folder is the complete source of **Tempest HA1G v1.0.2 (build D023)**: the add-on code that
 runs on the radio, and the scripts that hook it into the stock firmware. It builds the exact file the
 [web flasher](https://tempitor.github.io/Tempest/ha1g/) produces, byte for byte.
 
@@ -16,16 +16,20 @@ You need Linux, macOS or WSL with:
 - Python 3.9 or newer, and `pip install keystone-engine pillow capstone unicorn`
 - clang, ld.lld and llvm-objcopy (LLVM 14 or newer; on Debian/Ubuntu `apt install clang lld llvm`)
 
+Different clang versions produce different bytes for the add-on. D023 was built with
+**Debian clang 19.1.7**, and its sha256 below only matches with that version. With another version
+the build still completes, but the final check fails, as it does for a changed build (see "Making changes" below). The web flasher is not affected: it carries the bytes of the tested D023 build.
+
 Then:
 
 ```sh
 cd ha1g/src
-./build.sh /path/to/HA1G_V1.01.14.002_20260422.bin          # writes out/HA1G_V1.01.14.002_D022.bin
+./build.sh /path/to/HA1G_V1.01.14.002_20260422.bin          # writes out/HA1G_V1.01.14.002_D023.bin
 ./build.sh /path/to/HA1G_V1.01.14.002_20260422.bin out --test   # also runs the emulator checks
 ```
 
 The script checks the stock file, builds each stage, and stops unless the result has the released
-sha256 `2048b495e06c8f9a04ce98e52b5e407d37febed36e0b67075a2c317cb67eb123`. With `--test` it also runs
+sha256 `20d7a9398a4fa4320ab89baae737a6cd399c60387381b055eb3f2c9ec0f9b8ee`. With `--test` it also runs
 the checks in `verify_*.py`, which execute the patched code in the Unicorn CPU emulator (about a minute).
 
 The built `.bin` contains Retevis firmware, so keep it to yourself; share the source or a patch instead.
@@ -38,9 +42,9 @@ with the radio in update mode (hold PTT + SK1 at power on).
 |---|---|---|
 | 1 | `tools/build_mon.py` | Monitor opens the squelch on every channel (hook in the RX status poll) |
 | 1 | `tools/build_tafr.py` | Talk Around / Freq Reversal show the right frequency (display only) |
-| 2 | `tools/vfo3/scope/scope.c`, `glue.S`, `link.ld`, `make_cave_clang.sh` | The add-on: S-meter, band scope, waterfall, 3-VFO screens, Side Key PTT, Band Scope and Theme pages, themes. Compiled for address 0x73350, after the end of the stock image |
-| 3 | `tools/vfo3/scope/build_scope.py` | Appends the compiled add-on and points the stock code at it (radio tick, key handling, main screen, menus) |
-| 4 | `tools/vfo3/build_vfo3.py` | Turns on the stock but disabled third VFO (Band C), 4-decimal frequencies, version string `D022` |
+| 2 | `tools/vfo3/scope/scope.c`, `glue.S`, `link.ld`, `make_cave_clang.sh` | The add-on: S-meter, band scope, waterfall, 3-VFO screens, Side Key PTT, Band Scope, Theme and Low Power Disp pages, themes, Low Power Disp (backlight tick hook). Compiled for address 0x73350, after the end of the stock image |
+| 3 | `tools/vfo3/scope/build_scope.py` | Appends the compiled add-on and points the stock code at it (radio tick, key handling, main screen, menus, backlight tick) |
+| 4 | `tools/vfo3/build_vfo3.py` | Turns on the stock but disabled third VFO (Band C), 4-decimal frequencies, version string `D023` |
 | 5 | `tools/vfo3/logo/build_logo.py`, `logo.c` | Draws the Tempest boot logo in place of the boot picture and blocks CPS boot-picture uploads into that area. The logo shapes come from `tools/vfo3/mock_bootlogo.py` |
 | | `tools/ha1g_patch.py` | Makes the patch file the web flasher uses (only the bytes Tempest changes or adds), and applies one |
 
@@ -54,7 +58,7 @@ Before writing, it checks a few original bytes at every site, so a wrong input f
 
 Edit `scope.c` (or a patch script), then run the stages by hand in the order above; `build.sh`
 shows the exact commands. `build.sh` itself stops at the end because a changed build no longer
-matches the D022 hash, which is expected. To share your build, make a patch for it:
+matches the D023 hash, which is expected. To share your build, make a patch for it:
 
 ```sh
 python3 tools/ha1g_patch.py make STOCK.bin MY_BUILD.bin --name MYBUILD -o MYBUILD.ha1gpatch.json

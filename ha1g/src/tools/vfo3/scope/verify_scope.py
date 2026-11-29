@@ -27,11 +27,11 @@ VFO3={0x35ace,0x191fc,0x19290,0x16c78,0x1482e}
 v3=[(s,n) for s,n in sites if any(s<=e<s+n for e in VFO3) or T3<=s<T3E or s>=CAVE-8]
 if v3: print('   3-VFO build sites (checked by tools/vfo3):',[hex(s) for s,n in v3])
 code_sites=[(s,n) for s,n in sites if not (T2<=s<T2E) and (s,n) not in v3]
-NEW9=(0x14860,0x1930e,0x192fe,0x15920,0x15944,0x159ea,0x159fa,0x15a84,0x15aa2,0x1d31c,0x1d3d0,0x1d55c,0x368c0,0x36796,0x383ce,0x1c518,0x1c53c,0x1c5e0,0x1c5f0,0x1c678,0x1c696,0x1c6c6,0x1c6ce,0x36794,0x368f6,0x1b572,0x1b59e,0x14fe2,0x45c40)   # D003, D006 key-lock sites, D008 3-VFO create, D020 palette
+NEW9=(0x14860,0x1930e,0x192fe,0x15920,0x15944,0x159ea,0x159fa,0x15a84,0x15aa2,0x1d31c,0x1d3d0,0x1d55c,0x368c0,0x36796,0x383ce,0x1c518,0x1c53c,0x1c5e0,0x1c5f0,0x1c678,0x1c696,0x1c6c6,0x1c6ce,0x36794,0x368f6,0x1b572,0x1b59e,0x14fe2,0x45c40,0x3635a,0x3606e,0x36032)   # D003, D006 key-lock sites, D008 3-VFO create, D020 palette, D023 Low Power Disp
 NEW9+=(0x184ae,0x1889f,0x1899a,0x18ac8,0x18b88,0x18c8a,0x19108,0x1ab32,0x1abf3,0x15190,0x2baba,0x2bade,0x2bb34)   # D018/D019 4-decimal freq (build_vfo3), D010+ logo (build_logo)
 OLD=(0x101e6,0xad52,0xb3f8,0x14aec,0x38830,0x38a3c,0x3b852,0xfdb8,0x1001e,0xfc88,0x39aa8,0x15e8d)
 print('   code sites:',[hex(s) for s,n in code_sites])
-check('only the 11 scope patch sites + version string + the 13 build-9 sites (green panel, Radio Setting item 15, Key Function Select, side key) + D003 PTT + Key Function item 4 + D006 key-lock + D008 3-VFO create sites changed outside the two-VFO dialog template',
+check('only the 11 scope patch sites + version string + the 13 build-9 sites (green panel, Radio Setting item 15, Key Function Select, side key) + D003 PTT + Key Function item 4 + D006 key-lock + D008 3-VFO create + D023 Low Power Disp sites changed outside the two-VFO dialog template',
       all(any(s<=e<s+n for s,n in code_sites) for e in OLD+NEW9) and all(any(s<=e<s+n for e in OLD+NEW9) for s,n in code_sites))
 def tpl(buf):
     return {struct.unpack_from('<H',buf,T2-B+i*28+8)[0]:struct.unpack_from('<hhhh',buf,T2-B+i*28+10) for i in range(33)}
@@ -112,7 +112,7 @@ mu.mem_write(RADIO+0x28,struct.pack('<I',SETB))
 ee=[]
 def h_ee(uc,a,sz,u): ee.append((r('R0'),r('R1'),r('R2'),r('R3'),bytes(uc.mem_read(r('R2'),max(1,r('R3')))))); ret(uc,1)
 mu.hook_add(UC_HOOK_CODE,h_ee,begin=0xf218,end=0xf218)
-EE={0xfc:0}; eer=[]
+EE={0xfc:0x80}; eer=[]   # D023: 0xFC bit 7 set = Low Power Disp off (blank 0xFF / factory reset); span, PTT, theme bits 0
 def h_eer(uc,a,sz,u):
     ad,buf,n=r('R0'),r('R1'),r('R2'); eer.append((ad,n))
     uc.mem_write(buf,bytes(EE.get(ad+i,0) for i in range(n))); ret(uc,1)

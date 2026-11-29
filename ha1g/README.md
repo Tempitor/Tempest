@@ -10,7 +10,7 @@ This repository contains no proprietary firmware, you supply the firmware for yo
 checks that it is the exact stock file, adds the mod to it on your computer, checks the result,
 and flashes it to your radio. Nothing is uploaded anywhere.
 
-Current release: **Tempest HA1G v1.0.1** (build D022). After flashing, Menu → Radio Information shows `V1.1.14.002D022`.
+Current release: **Tempest HA1G v1.0.2** (build D023). After flashing, Menu → Radio Information shows `V1.1.14.002D023`.
 Your channels and settings are kept, and CHIRP and the Retevis CPS still recognize the radio.
 
 ## What you need
@@ -28,7 +28,7 @@ Your channels and settings are kept, and CHIRP and the Retevis CPS still recogni
 1. Back up your codeplug with CHIRP or the Retevis CPS.
 2. Open the flasher link above.
 3. Choose the stock `.bin` (V1.01.14.002 from the [Ailunce HA1G software page](https://www.ailunce.com/supports-ha1g-software)). You should see two green ticks:
-   stock file confirmed, and patched file matches D022.
+   stock file confirmed, and patched file matches D023.
 4. Click **Select COM port** and choose the cable.
 5. Turn the radio off. Hold **PTT + SK1** while turning it on (update mode).
 6. Click **Flash** and wait for "done" (about a minute).
@@ -69,6 +69,13 @@ the battery voltage and a red **TX** badge.
 **Themes.** Menu → Radio Setting → **16 Theme**: Stock (blue/white), Dark, or Tactical (dark olive/brown).
 The whole screen follows the theme, including the menus. It is saved across power-off, and Stock is the default.
 
+**Low Power Disp.** Menu → Radio Setting → **17 Low Power Disp**: Off or On (Off after install).
+With it On, the display stays off when the radio receives or transmits, including when you press PTT. The radio itself works as usual.
+- A key press or the knob turns it on. PTT, and a side key used as Side Key PTT, do not.
+- The display turns off after the stock backlight timeout, also in the middle of a call.
+- While the display is off, the band scope and waterfall pause and the receiver stays on your channel. They resume when the display turns on.
+- It is saved across power-off. It is not the stock **Power Save** setting, which saves battery in a different way.
+
 **Display.** Frequencies show 4 decimal places. In the dual and triple views the S-meter is at the top,
 and the VFO cards grow to fill the screen while the scope is off. A Tempest logo replaces the boot picture.
 
@@ -108,6 +115,7 @@ and the VFO cards grow to fill the screen while the scope is off. A Tempest logo
 - **Boot picture:** uploading one with the CPS does nothing on this firmware (the CPS reports success). The radio shows the Tempest logo instead.
 - **CHIRP and the Band Scope key:** CHIRP doesn't know this key function and may reset that key to OFF when you upload settings. Set the key again on the radio afterwards.
 - With Power Save on, scope bars can read low or jumpy.
+- **Low Power Disp and Prog PTT:** a side key set to the stock **Prog PTT** function still turns the display on when you press it. Tempest's **Side Key PTT** does not.
 
 ## Source code
 

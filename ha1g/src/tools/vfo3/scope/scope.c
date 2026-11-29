@@ -81,7 +81,7 @@ typedef struct {
   u8 nohop, mdue;      /* ticks since the last hop; odd ticks since the last settled meter reading */
   s16 meter_t, other_t, last_raw; /* same readings in 0.1 dB (raw RSSI is 0.5 dB) for the S5.3-style label */
   u8 persist_ok, span, span_ok, rxslot; /* saved on/off read; span code (EEPROM 0xFC); panel painted green (0xff none) */
-  u8 pg_val, pg_changed, pad7, pad8;   /* Radio Setting -> 15 Band Scope page */
+  u8 pg_val, pg_changed, lpd, lpd_skip; /* Radio Setting -> 15 Band Scope page; D023: lpd = Low Power Disp on, lpd_skip = PTT event in flight */
   u32 pg_parent, pg_hwin, pg_ctx;
   /* D003: side-key PTT by VFO view + red TX panel */
   u8 pg_which, ptt_on, ptt_key, ptt_vfo;  /* page shown (0 Band Scope, 1 Side Key PTT); feature on; side keys held as PTT (bit0 SK1, bit1 SK2); VFO */
@@ -92,7 +92,7 @@ typedef struct {
   u32 pg_ov;                          /* D012: Band Scope / Side Key PTT list overlay window (repainted on selection change) */
 } st_t;
 #define S ((st_t*)0x2001B000)
-#define SMAGIC 0x53430016u   /* D005: changed per build so a flash without a power cycle starts clean */
+#define SMAGIC 0x53430017u   /* D005: changed per build so a flash without a power cycle starts clean (D023) */
 
 static void st_init(void){
   if (S->magic == SMAGIC) return;
@@ -150,6 +150,7 @@ static void span_load(void){
   u8 b=0; EE_READ(EE_SPAN,&b,1);
   S->ptt_on = ((b>>3)&3)==1;                   /* D003: bits 3-4 = 01 -> side-key PTT on (blank 0xFF / 0x00 = off) */
   S->theme = (u8)((b>>5)&3); if (S->theme>2) S->theme=0;   /* D020: bits 5-6 = theme (blank 0xFF -> 3 -> Stock) */
+  S->lpd = !(b&0x80);                          /* D023: bit 7 clear = Low Power Disp on (blank 0xFF and factory reset = off) */
   b&=7; S->span = b<5? b : 0; S->span_ok=1;
 }
 static void scope_reset(void){ S->quiet=0; S->scope_center=0; for (int i=0;i<NMAX;i++) S->dbm[i]=-200; }
@@ -242,6 +243,12 @@ static void hop_maybe(int busy, u32 want){
   retune(S->home);           /* straight back to the home channel */
 }
 
+/* D023: with Low Power Disp on and the backlight off (radio+8 bit 7 clear) nobody sees the scope, so the
+   sweep and the repaints stop; the receiver then stays on the home channel.  The S-meter keeps reading
+   (no retune) and the dirty/new-row flags stay set, so the first redraw tick after a key or the knob
+   wakes the display repaints everything and the sweep resumes on the next tick. */
+static int lpd_dark(const u8 *r){ return S->lpd && !(r[8]&0x80); }
+
 static u32 want_freq(void){
   u32 want=0;
   if (VFOLIST[0]>=2){ u8 *rp=radio_ptr(); u8 sl=SELSLOT; if (rp && sl<VFOLIST[0]) want=rd32(rp+(VFOLIST[3+sl]&3)*40+0xd5); }
@@ -259,6 +266,7 @@ void scope_tick_even(u8 *r){
   int tx = (r[0xd]==1);
   int busy = tx || r[0xc]!=2 || (RXDRV[0]&1) || RXDRV[0xa] || (r[8]&2) || (r[8]&8) || (r[9]&0x80);
   if (busy){ S->quiet=0; return; }
+  if (lpd_dark(r)) return;                       /* D023: display off with Low Power Disp on: no sweep */
   u32 want=want_freq();
   if (want && S->scope_center!=want) return;     /* odd tick recentres first */
   hop_maybe(0,want);
@@ -317,9 +325,11 @@ void scope_tick(u8 *r){
   if (!want && S->home && S->scope_center!=S->home){
     if (!S->scope_center || ++S->away>CFG.recentre_ticks) recentre(S->home);
   } else S->away=0;
+  int dark=lpd_dark(r);                 /* D023 */
   u32 ht=CFG.hop_ticks?CFG.hop_ticks:1;
-  if ((S->tick%ht)==0) hop_maybe(busy,want);
+  if ((S->tick%ht)==0 && !dark) hop_maybe(busy,want);
 
+  if (dark) return;
   u32 rt=CFG.redraw_ticks?CFG.redraw_ticks:1;
   if ((S->tick%rt)==0 && S->dirty){
     S->dirty=0;
@@ -825,7 +835,13 @@ __attribute__((minsize)) static void ptt_apply(u8 on){
   u8 b=0; EE_READ(EE_SPAN,&b,1); b=(u8)((b&~0x18)|(on? 0x08:0));
   EE_WRITE(EE_SPAN,1,&b,1); S->ptt_on=on; S->ptt_key=0; S->ptt_mine=0;
 }
+/* D023: Low Power Disp in EEPROM 0xFC bit 7 (clear = on) */
+__attribute__((minsize)) static void lpd_apply(u8 on){
+  u8 b=0; EE_READ(EE_SPAN,&b,1); b=(u8)(on? (b&~0x80) : (b|0x80));
+  EE_WRITE(EE_SPAN,1,&b,1); S->lpd=on;
+}
 __attribute__((minsize)) static void bs_apply(u8 row){
+  if (S->pg_which==3){ lpd_apply(row==1); return; }
   if (S->pg_which==2){ th_apply(row); return; }
   if (S->pg_which){ ptt_apply(row==1); return; }
   if (row>=BS_N) return;
@@ -845,7 +861,7 @@ static const u8 TICK[6]={0x40,0x60,0x31,0x1b,0x0e,0x04};   /* 7x6 tick, bit0 = l
    hidden underneath.  Repainted whenever the selection moves (bs_cb invalidates S->pg_ov). */
 __attribute__((minsize)) static void bs_list_cb(wmmsg_t *m){
   if (m->MsgId!=0x0f){ WM_DefaultProc(m); return; }
-  u8 n=pg_n(), saved=S->pg_which==2? S->theme : S->pg_which? 0xff : bs_current();
+  u8 n=pg_n(), saved=S->pg_which==3? S->lpd : S->pg_which==2? S->theme : S->pg_which? 0xff : bs_current();
   fill(TBG(C_BG),0,0,139,93);
   GUI_SetFont(FONT10); GUI_SetTextMode(2);
   for (int i=0;i<n;i++){
@@ -865,7 +881,7 @@ __attribute__((minsize)) static void bs_cb(wmmsg_t *m){
   u32 id=(u32)m->MsgId;
   if (id==0x1d){
     u32 h=WM_GetDlgItem(m->hWin,0x85a);
-    HDR_SetTextColor(h,0xFFFFFFFFu); HDR_SetFont(h,FONT16); HDR_AddItem(h,0xa0,S->pg_which==2? "Theme" : S->pg_which? "Side Key PTT" : "Band Scope",0xe);
+    HDR_SetTextColor(h,0xFFFFFFFFu); HDR_SetFont(h,FONT16); HDR_AddItem(h,0xa0,S->pg_which==3? "Low Power Disp" : S->pg_which==2? "Theme" : S->pg_which? "Side Key PTT" : "Band Scope",0xe);
     h=WM_GetDlgItem(m->hWin,0x80a);
     LB_SetSpacing(h,14); LB_SetFont(h,FONT10);   /* row pitch 14 px: all 6 rows fit above the soft keys (stock 0x16 showed 3) */
     for (int i=0;i<pg_n();i++) LB_Insert(h,S->pg_which? pg_txt(i) : "",i);
@@ -918,7 +934,7 @@ __attribute__((minsize)) static u32 pg_module(u32 ctx,u32 parent,u32 ev,u32 whic
     if (ev==1) S->pg_parent=parent;
     scope_load();
     S->pg_which=(u8)which;
-    S->pg_ctx=ctx; S->pg_changed=0; S->pg_val= which==2? S->theme : which? (u8)S->ptt_on : bs_current();
+    S->pg_ctx=ctx; S->pg_changed=0; S->pg_val= which==3? S->lpd : which==2? S->theme : which? (u8)S->ptt_on : bs_current();
     { const u8 *src=(const u8*)TPL_LIST; u8 *dst=(u8*)BS_TPL;   /* stock template, but its listbox has 3 rows */
       for (int i=0;i<4*28;i++) dst[i]=src[i];
       *(u32*)(dst+2*28+20) = (*(const u32*)(src+2*28+20) & ~0xffu) | pg_n(); }   /* Para low byte = row count */
@@ -930,12 +946,51 @@ __attribute__((minsize)) static u32 pg_module(u32 ctx,u32 parent,u32 ev,u32 whic
 u32 bs_module(u32 ctx,u32 parent,u32 ev,u32 a3){ (void)a3; return pg_module(ctx,parent,ev,0); }
 u32 pp_module(u32 ctx,u32 parent,u32 ev,u32 a3){ (void)a3; return pg_module(ctx,parent,ev,1); }
 u32 th_module(u32 ctx,u32 parent,u32 ev,u32 a3){ (void)a3; return pg_module(ctx,parent,ev,2); }   /* D020 */
+u32 lpd_module(u32 ctx,u32 parent,u32 ev,u32 a3){ (void)a3; return pg_module(ctx,parent,ev,3); }  /* D023 */
+
+/* ---------------- D023: Low Power Disp (Radio Setting -> 17) ---------------------------------------
+   Stock turns the backlight on from the backlight tick whenever sysEvent (radio+0x0d) is not idle
+   ([BL_RX] path at 0x3635a): TX sets sysEvent 1 (0x3bd34), RX 2/3/4 (0x3890e..0x389b0), and it reloads
+   the timeout on every tick, so a lit display never times out during a call.  lpd_bl_glue replaces
+   0x3635a: when Low Power Disp is on and sysEvent is TX/RX, it takes the idle path instead (0x362fe):
+   no turn-on, no reload, so a dark display stays dark and a lit one times out during the call too.
+   Any other sysEvent wakes the display exactly as stock.
+   Keys and the knob turn it on from the input event handler (event type 1, 0x3606e), before the key is
+   dispatched; the PTT is a key there too (raw code 0xc), and so is a side key used as PTT (0x14/0x15,
+   see side_pass).  lpd_key_glue replaces 0x3606e: with Low Power Disp on, those PTT events skip the
+   turn-on (the key itself is still handled); every other key and the knob still wake the display.
+   Radio test: the PTT arrives as raw code 0x12 (the one key Key Lock Mode 2 lets through, debounced by
+   the key task at 0x302a0).  The handler turns the light on for it unconditionally at 0x36032..0x36042,
+   then clears the code to 0 (0x36060) before 0x3606e.  lpd_k12_glue replaces 0x36032: with Low Power
+   Disp on it skips that turn-on and sets lpd_skip, so 0x3606e skips its turn-on for the same event. */
+int lpd_ptt12(void){
+  if (S->magic!=SMAGIC || !S->lpd) return 0;
+  S->lpd_skip=1; return 1;
+}
+int lpd_block(const u8 *r){
+  return S->magic==SMAGIC && S->lpd && (u8)(r[0xd]-1)<4;
+}
+u32 side_pass(u8 *raw,u8 *r);
+int lpd_key_block(u8 *r,u8 *msg){
+  if (S->magic!=SMAGIC || !S->lpd) return 0;
+  if (S->lpd_skip){ S->lpd_skip=0; return 1; }  /* PTT (0x12) whose code 0x36060 cleared */
+  return msg[1]==0xc || msg[1]==0x12 || side_pass(msg,r);   /* PTT, or a side key down/held as PTT */
+}
+/* for tools/verify_lowpower.py: addresses of S->lpd and S->magic, the magic value, then the S fields its
+   scope-pause test sets (hw_scope, home, scope_center, quiet, scope_off, mdue) */
+#define SA(f) (0x2001B000u+__builtin_offsetof(st_t,f))
+const u32 lpd_on[9]={SA(lpd),SA(magic),SMAGIC,SA(hw_scope),SA(home),SA(scope_center),SA(quiet),SA(scope_off),SA(mdue)};
 
 /* Radio Setting list: stock has 14 items in RAM (names 0x1fff96ac, 12-byte entries 0x1fff96e4).
    Copies with a 15th item live in free RAM above the stack; the list fill and key handler use them.
-   D020: 16th item "Theme" (entries end exactly at 0x2001B900 = KF_NAMES). */
-#define RS_NAMES ((u32*)0x2001B800)
-#define RS_ENT   ((u32*)0x2001B840)
+   D020: 16th item "Theme".  D023: 17th item "Low Power Disp"; the tables no longer fit at 0x2001B800
+   (16 entries ended exactly at KF_NAMES), so they moved below it, after the state block S:
+   names 0x2001B600..0x2001B643, entries 0x2001B650..0x2001B71B (0x2001B800..0x2001B8FF is now unused). */
+#define RS_N     17
+#define RS_NAMES ((u32*)0x2001B600)
+#define RS_ENT   ((u32*)0x2001B650)
+_Static_assert(sizeof(st_t)<=0x600,"state block S would overlap the Radio Setting tables at 0x2001B600");
+_Static_assert(0x2001B650+RS_N*12<=0x2001B800,"Radio Setting tables would run into 0x2001B800");
 #define KF_NAMES ((u32*)0x2001B900)
 #define KF_ENT   ((u32*)0x2001B940)
 __attribute__((minsize)) void rs_tables(void){
@@ -943,6 +998,7 @@ __attribute__((minsize)) void rs_tables(void){
   for (int i=0;i<14;i++){ RS_NAMES[i]=n[i]; RS_ENT[i*3]=e[i*3]; RS_ENT[i*3+1]=e[i*3+1]; RS_ENT[i*3+2]=e[i*3+2]; }
   RS_NAMES[14]=(u32)"Band Scope"; RS_ENT[42]=0; RS_ENT[43]=0; RS_ENT[44]=(u32)bs_module;
   RS_NAMES[15]=(u32)"Theme"; RS_ENT[45]=0; RS_ENT[46]=0; RS_ENT[47]=(u32)th_module;
+  RS_NAMES[16]=(u32)"Low Power Disp"; RS_ENT[48]=0; RS_ENT[49]=0; RS_ENT[50]=(u32)lpd_module;   /* D023 */
 }
 /* D003: Radio Setting -> 5 Key Function: stock 3 items (state 0x1fff9c60: +0xc names, +0x18 12-byte
    entries, handler at +8), copies with a 4th item "Side Key PTT" */
