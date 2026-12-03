@@ -7,14 +7,14 @@
 <p align="center"><b>Firmware modifications for popular handheld radios.</b><br>
 S-meter / S-Bar, band scope, waterfall, a third VFO, themes and more, flashed straight from your browser.</p>
 
-<p align="center"><a href="https://tempitor.github.io/Tempest/ha1g/"><b>Open the HA1G flasher</b></a> · <a href="https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md">HA1G guide</a></p>
+<p align="center"><a href="https://tempitor.github.io/Tempest/flasher/"><b>Open the flasher</b></a> · <a href="https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md">HA1G guide</a></p>
 
 Each mod is applied in your browser to the radio's **stock firmware file, which you download
 from the manufacturer**. This repository contains no manufacturer firmware.
 
 | Radio | Current release | Flasher | Guide | Video |
 |---|---|---|---|---|
-| Retevis / Ailunce HA1G | HA1G v1.1.0 (build P003) | [Open the flasher](https://tempitor.github.io/Tempest/ha1g/) | [HA1G guide](https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md) | [Watch on YouTube](https://youtu.be/S8D3sTKIlws) |
+| Retevis / Ailunce HA1G | HA1G v1.1.0 (build P003) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [HA1G guide](https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md) | [Watch on YouTube](https://youtu.be/S8D3sTKIlws) |
 | Retevis / Ailunce HA1UV | HA1UV v1.1.0 (build P003U) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | | |
 | Retevis / Ailunce HA2 | Coming soon (Dec. 2026) | | | |
 
@@ -31,14 +31,26 @@ number (for example `P001`), and each release says which build it contains.
 <tr>
 <td width="50%" valign="top"><img src="docs/img/ha1g_single.png" alt="Single VFO with S-meter / S-Bar and band scope" width="100%"><br>
 <b>S-meter / S-Bar and band scope.</b> A signal bar from S1 to S9+40 with a reading such as <code>S6.3</code>, and a row of bars showing activity around your frequency. The scope only sweeps while your channel is quiet.</td>
-<td width="50%" valign="top"><img src="docs/img/ha1g_waterfall.png" alt="Waterfall view with marker" width="100%"><br>
-<b>Waterfall.</b> A scrolling spectrum history with a marker that follows the strongest signal. In frequency mode, the knob moves the marker and <b>Menu</b> tunes to it. A long press on <code>0</code> cycles Bars, Waterfall and Off.</td>
+<td width="50%" valign="top"><img src="docs/img/ha1g_waterfall.png" alt="Waterfall view with marker and tone tag" width="100%"><br>
+<b>Waterfall.</b> A scrolling spectrum history with a marker that follows the strongest signal. The top line shows your frequency, the tone you receive and the marker frequency. In frequency mode, the knob moves the marker and <b>Menu</b> tunes to it. A long press on <code>0</code> cycles Bars, Waterfall and Off.</td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/img/ha1g_dual_rx.png" alt="Dual VFO view, receiving VFO in green" width="100%"><br>
-<b>Dual and triple VFO.</b> Band C is added, and <code>#</code> switches between single, dual and triple views. The receiving VFO's panel turns green. With the scope off, the VFO cards grow to fill the screen.</td>
+<b>Dual and triple VFO.</b> Band C is added, and <code>#</code> switches between single, dual and triple views. The VFO cards sit below the S-meter and fill the screen. The receiving VFO's card turns green.</td>
 <td valign="top"><img src="docs/img/ha1g_triple_tx.png" alt="Triple VFO view, transmitting VFO in red" width="100%"><br>
-<b>Side Key PTT.</b> In the dual and triple views, the side keys can transmit on the other VFOs without changing your selection. The transmitting panel turns red and the meter shows power and battery.</td>
+<b>Side Key PTT.</b> In the dual and triple views, the side keys can transmit on the other VFOs without changing your selection. The transmitting card turns red and the meter shows power and battery.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/img/ha1g_tone_tag.png" alt="Dual VFO view with a yellow tone tag on the receiving VFO" width="100%"><br>
+<b>Tone tag.</b> While you receive, the VFO shows the CTCSS or DCS tone it hears. The tag is green when it matches the channel's RX tone and yellow when it does not.</td>
+<td valign="top"><img src="docs/img/ha1g_ptt_delay.png" alt="PTT Delay settings page" width="100%"><br>
+<b>PTT Delay.</b> Radio Setting → Key Function → PTT Delay, from 100 to 500 ms. A brushed PTT key does not transmit.</td>
+</tr>
+<tr>
+<td valign="top"><img src="docs/img/ha1g_soft_key_bar.png" alt="Dual VFO view with the soft key bar hidden" width="100%"><br>
+<b>Soft Key Bar.</b> Radio Setting → Key Function → Soft Key Bar can hide the Menu/Exit bar and give the space to the VFO cards. The keys work the same.</td>
+<td valign="top"><img src="docs/img/ha1g_vfo_rows.png" alt="Channel list with VFO-A, VFO-B and VFO-C rows" width="100%"><br>
+<b>VFO rows.</b> The channel list shows VFO-A, VFO-B and VFO-C rows.</td>
 </tr>
 <tr>
 <td valign="top"><img src="docs/img/ha1g_band_scope_page.png" alt="Band Scope settings page" width="100%"><br>
