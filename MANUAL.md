@@ -36,8 +36,7 @@ Your channels and settings are kept, and CHIRP and the Retevis CPS still recogni
 | HA1G | `HA1G_V1.01.14.002_20260422.bin` | [Ailunce HA1G software page](https://www.ailunce.com/supports-ha1g-software) |
 | HA1UV | `HA1UV_V1.01.14.002_20260422.bin` | [Ailunce HA1UV software page](https://www.ailunce.com/Supports/HA1UV/Software) |
 
-Use the file for your own radio. The HA1G and HA1UV files are different, and each one only
-works on its own radio.
+Use the file for your own radio. The HA1G and HA1UV files are different.
 
 ## How to flash
 
