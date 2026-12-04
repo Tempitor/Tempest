@@ -38,7 +38,7 @@ The maintainer of each radio updates that radio's column when they ship a releas
 | Receiving panel green, transmitting panel red | v1.0.0 | v1.1.0 | planned |
 | Side Key PTT on the other VFOs | v1.0.0 | v1.1.0 | planned |
 | Side Key PTT works with the screen dark | v1.0.2 | v1.1.0 | planned |
-| Band Scope key function | v1.0.0 | v1.1.0 | planned |
+| Scope/Waterfall key function | v1.0.0 | v1.1.0 | planned |
 | PTT Delay (a brushed PTT does not transmit) | v1.1.0 | v1.1.0 | planned |
 | VFO-A/B/C rows in the channel list | v1.1.0 | v1.1.0 | planned |
 

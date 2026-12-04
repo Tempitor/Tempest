@@ -2,7 +2,7 @@
 
 Custom firmware for the Retevis / Ailunce **HA1G**, flashed straight from your browser.
 
-**Open the flasher: https://tempitor.github.io/Tempest/ha1g/**
+**Open the flasher: https://tempitor.github.io/Tempest/flasher/**
 
 **Video: [HA1G Tempest firmware walkthrough](https://youtu.be/S8D3sTKIlws)** (waterfall, band scope, multi-VFO)
 
@@ -47,7 +47,7 @@ The flasher only re-flashes the verified stock file you chose, exactly as it is.
 After flashing, the red LED may stay on until you transmit, receive or power cycle. That is the
 bootloader, not a fault.
 
-**Offline:** download this repository (Code → Download ZIP) and open `ha1g/index.html` in Chrome or Edge.
+**Offline:** download this repository (Code → Download ZIP) and open `flasher/index.html` in Chrome or Edge.
 
 ## Features
 
