@@ -145,8 +145,9 @@ main PTT and to side keys used as PTT.
 
 ## Source code
 
-The HA1G source, with a script that rebuilds the release from your stock file, is in
-[ha1g/src](https://github.com/Tempitor/Tempest/tree/main/ha1g/src).
+The source for each radio, with a script that rebuilds the release from your stock file, is in
+[ha1g/src](https://github.com/Tempitor/Tempest/tree/main/ha1g/src) (HA1G) and
+[ha1uv/src](https://github.com/Tempitor/Tempest/tree/main/ha1uv/src) (HA1UV).
 
 ## Use at your own risk
 
