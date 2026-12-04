@@ -7,15 +7,15 @@
 <p align="center"><b>Firmware modifications for popular handheld radios.</b><br>
 S-meter / S-Bar, band scope, waterfall, a third VFO, themes and more, flashed straight from your browser.</p>
 
-<p align="center"><a href="https://tempitor.github.io/Tempest/flasher/"><b>Open the flasher</b></a> · <a href="https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md">HA1G guide</a></p>
+<p align="center"><a href="https://tempitor.github.io/Tempest/flasher/"><b>Open the flasher</b></a> · <a href="https://github.com/Tempitor/Tempest/blob/main/MANUAL.md">Manual (HA1G and HA1UV)</a></p>
 
 Each mod is applied in your browser to the radio's **stock firmware file, which you download
 from the manufacturer**. This repository contains no manufacturer firmware.
 
 | Radio | Current release | Flasher | Guide | Video |
 |---|---|---|---|---|
-| Retevis / Ailunce HA1G | HA1G v1.1.0 (build P003) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [HA1G guide](https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md) | [Watch on YouTube](https://youtu.be/S8D3sTKIlws) |
-| Retevis / Ailunce HA1UV | HA1UV v1.1.0 (build P003U) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | | |
+| Retevis / Ailunce HA1G | HA1G v1.1.0 (build P003) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | [Watch on YouTube](https://youtu.be/S8D3sTKIlws) |
+| Retevis / Ailunce HA1UV | HA1UV v1.1.0 (build P003U) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | [Watch on YouTube](https://youtu.be/i2Z6U9sdKzE) |
 | Retevis / Ailunce HA2 | Coming soon (Dec. 2026) | | | |
 
 You need Chrome or Edge on a computer (Web Serial) and the radio's programming cable.
@@ -25,7 +25,7 @@ changes with a new stock base firmware or a breaking change, the minor number wi
 and the patch number with fixes only. The radio's Radio Information screen shows the build
 number (for example `P001`), and each release says which build it contains.
 
-## Features (HA1G)
+## Features (HA1G and HA1UV)
 
 <table>
 <tr>
@@ -67,7 +67,7 @@ including the stock menus. Choose it in Radio Setting → Theme.
 
 **Fixes.** Monitor opens the squelch on every channel, and Talk Around / Freq Reversal now show
 the right frequency. Your channels and settings are kept, and CHIRP and the Retevis CPS still
-recognize the radio. The [HA1G guide](https://github.com/Tempitor/Tempest/blob/main/ha1g/README.md) has the full list, keys and flashing steps.
+recognize the radio. The [manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) has the full list, keys and flashing steps.
 
 <sub>Screens are renderings of the 160×128 display using the radio's own fonts and the firmware's
 theme colors, with test data. They are not photos of a live radio.</sub>
