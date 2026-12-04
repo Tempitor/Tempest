@@ -15,7 +15,7 @@ from the manufacturer**. This repository contains no manufacturer firmware.
 | Radio | Current release | Flasher | Guide | Video |
 |---|---|---|---|---|
 | Retevis / Ailunce HA1G | HA1G v1.1.0 (build P003) | [Open the flasher](https://tempitor.github.io/Tempest/ha1g/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | [Watch on YouTube](https://youtu.be/S8D3sTKIlws) |
-| Retevis / Ailunce HA1UV | HA1UV v1.1.0 (build P003U) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | |
+| Retevis / Ailunce HA1UV | HA1UV v1.1.0 (build P003U) | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | [Watch on YouTube](https://youtu.be/i2Z6U9sdKzE) |
 | Retevis / Ailunce HA2 | Coming soon (Dec. 2026) | | | |
 
 You need Chrome or Edge on a computer (Web Serial) and the radio's programming cable.
