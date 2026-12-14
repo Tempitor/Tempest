@@ -1,6 +1,6 @@
 # Tempest HA1G source code
 
-This folder is the complete source of **Tempest HA1G v1.1.0 (build P003)**: the add-on code that
+This folder is the complete source of **Tempest HA1G v1.2.0**: the add-on code that
 runs on the radio, and the scripts that hook it into the stock firmware. It builds the exact file the
 [web flasher](https://tempitor.github.io/Tempest/ha1g/) produces, byte for byte.
 
@@ -20,17 +20,19 @@ Then:
 
 ```sh
 cd ha1g/src
-./build.sh /path/to/HA1G_V1.01.14.002_20260422.bin          # writes out/HA1G_V1.01.14.002_P003.bin
+./build.sh /path/to/HA1G_V1.01.14.002_20260422.bin          # writes out/HA1G_V1.01.14.002_Tempest-v1.2.0.bin
 ./build.sh /path/to/HA1G_V1.01.14.002_20260422.bin out --test   # also runs the emulator checks
 ```
 
 The script checks the stock file, builds each stage, and stops unless the result has the released
-sha256 `6c77611b72b28309a10c4217136dcb94b19c1ed8131a5f0a65404abd2c7bd18f`. With `--test` it also runs
+sha256 `370a826a83bbb3a80aa8053aa2d401e9f5c337d1da24c2ad1d88d08f0db0c54b`. With `--test` it also runs
 the checks in `verify_*.py`, which execute the patched code in the Unicorn CPU emulator (about a minute).
 
 The built `.bin` contains Retevis firmware, so keep it to yourself; share the source or a patch instead.
 To flash it, use the web flasher on the stock file (it builds the same image), or any YMODEM tool
 with the radio in update mode (hold PTT + SK1 at power on).
+
+Code shared with the Tempest HA2 port (sweep, waterfall marker, themes, drawing, tone decode, keys) is in `common/`, included by `scope.c`.
 
 ## How it fits together
 
@@ -40,7 +42,7 @@ with the radio in update mode (hold PTT + SK1 at power on).
 | 1 | `tools/build_tafr.py` | Talk Around / Freq Reversal show the right frequency (display only) |
 | 2 | `tools/vfo3/scope/scope.c`, `glue.S`, `link.ld`, `make_cave_clang.sh` | The add-on: S-meter, band scope, waterfall, 3-VFO screens, tone tag, Side Key PTT, PTT Delay, Band Scope, Theme and Soft Key Bar pages, themes, screen layout. Compiled for address 0x73350, after the end of the stock image |
 | 3 | `tools/vfo3/scope/build_scope.py` | Appends the compiled add-on and points the stock code at it (radio tick, key handling, main screen, menus) |
-| 4 | `tools/vfo3/build_vfo3.py` | Turns on the stock but disabled third VFO (Band C), 4-decimal frequencies, version text `Tempest v1.1.0` (FW Ver line), Tempest release date (Date line) |
+| 4 | `tools/vfo3/build_vfo3.py` | Turns on the stock but disabled third VFO (Band C), 4-decimal frequencies, version text `Tempest v1.2.0` (FW Ver line), Tempest release date (Date line) |
 | 5 | `tools/vfo3/logo/build_logo.py`, `logo.c` | Draws the Tempest boot logo in place of the boot picture and blocks CPS boot-picture uploads into that area. The logo shapes come from `tools/vfo3/mock_bootlogo.py` |
 | | `tools/ha1g_patch.py` | Makes the patch file the web flasher uses (only the bytes Tempest changes or adds), and applies one |
 
@@ -54,7 +56,7 @@ Before writing, it checks a few original bytes at every site, so a wrong input f
 
 Edit `scope.c` (or a patch script), then run the stages by hand in the order above; `build.sh`
 shows the exact commands. `build.sh` itself stops at the end because a changed build no longer
-matches the P003 hash, which is expected. To share your build, make a patch for it:
+matches the release hash, which is expected. To share your build, make a patch for it:
 
 ```sh
 python3 tools/ha1g_patch.py make STOCK.bin MY_BUILD.bin --name MYBUILD -o MYBUILD.ha1gpatch.json

@@ -77,6 +77,9 @@ put(0x15aa2,asm('cmp r7, #0xe',0x15aa2),asm('cmp r7, #0x10',0x15aa2))
 # D020: themes - bitmap palette entries are recoloured too (GUI palette -> index loop at 0x45c4c);
 # the colour-API pointer 0x1fffafdc is redirected at run time by th_install() (scope.c)
 put(0x45c50,asm('bl #0x45728',0x45c50),asm(f'bl #{SYM["th_pal"]}',0x45c50))
+# D059: 24-bit icons (alpha + RGB565, status bar and main menu) - the Index2Color literal of each draw method
+put(0x4e1c4,struct.pack('<I',0x45c95),struct.pack('<I',SYM['th_bi565']|1))
+put(0x4e1e4,struct.pack('<I',0x45cc5),struct.pack('<I',SYM['th_bim565']|1))
 # D003: side keys as PTT by VFO view (side-key translator) + which VFO each PTT keys (PTT handler)
 # D006: the lock check result (cbz r0 at 0x367a4) goes through lock_glue first, so a side key held as PTT
 # is released even while the keypad is locked; lock_glue then continues in side_glue
@@ -114,6 +117,8 @@ put(0x14aec,struct.pack('<I',0x146e5),struct.pack('<I',SYM['dlg_hook']|1))
 put(0x14fe2,asm('bl #0x14bec',0x14fe2),asm(f'bl #{SYM["wf_key"]}',0x14fe2))
 # D034: '#' display cycle ignored while the waterfall is shown (single-VFO page only)
 put(0x16c28,bytes.fromhex('7cb50446'),asm(f'b.w #{SYM["hash_glue"]}',0x16c28))
+# D056: long press 0 used by the scope: the dispatcher drops its key message (no stock Squelch window)
+put(0x36c72,bytes.fromhex('a0810127'),asm(f'bl #{SYM["long0_glue"]}',0x36c72))
 # watch view: re-lay out the stock two-VFO dialog template (0x5a64c, 28-byte GUI_WIDGET_CREATE_INFO
 # entries: cb, name, id u16, x, y, w, h i16, flags u16, para, extra) so both VFO panels are 36 px tall
 # (all their texts are vertically centred) with a 10-px gap for the meter between them.

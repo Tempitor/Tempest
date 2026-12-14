@@ -3,8 +3,7 @@
 /* HA1UV S-meter + band scope add-on (V1.01.14.002 MON_TAFR base).
  * Runs inside the stock Mmi task: the radio tick, the key handling (PTT) and
  * the emWin drawing all happen there, so nothing here races the stock code. */
-typedef unsigned int u32; typedef int s32; typedef unsigned short u16;
-typedef short s16; typedef unsigned char u8; typedef signed char s8;
+#include "ha1_stock.h"   /* stock entry points + common/port.h */
 
 /* ---------------- tunables (patched by build script, see CFG at cave start) --- */
 typedef struct {
@@ -43,32 +42,6 @@ typedef struct {
 } cfg_t;
 extern const cfg_t CFG;
 
-/* ---------------- stock firmware entry points ------------------------------ */
-#define FN(a,t) ((t)((a)|1))
-#define bk_write   FN(0x96bc,void(*)(u32,u32))
-#define bk_read    FN(0x9716,u32(*)(u32))
-#define bk_setfreq FN(0x9fda,void(*)(u32))
-#define GUI_SetColor     FN(0x42ba6,u32(*)(u32))
-#define GUI_SetFont      FN(0x42be0,const void*(*)(const void*))
-#define GUI_SetTextMode  FN(0x42cd4,int(*)(int))
-#define GUI_FillRect     FN(0x41ae8,void(*)(int,int,int,int))
-#define GUI_DispStrRect  FN(0x411c8,void(*)(const char*,const void*,int,int))
-#define WM_CreateChild   FN(0x48f98,u32(*)(int,int,int,int,u32,u32,void*,int))
-#define WM_Invalidate    FN(0x498c0,void(*)(u32))
-#define WM_DefaultProc   FN(0x49108,void(*)(void*))
-#define RxPopup          FN(0x2b670,void(*)(u32,u32,u32,u32,u32))
-#define DLG_MainCb       FN(0x146e4,void(*)(void*))
-#define WM_GetDlgItem    FN(0x493cc,u32(*)(u32,int))
-#define ALLOC_LockH      FN(0x406f0,u8*(*)(u32))
-#define ALLOC_UnlockH    FN(0x4079c,void(*)(u8**))
-#define FONT8   ((const void*)0x68928)
-
-#define RXDRV   ((volatile u8*)0x1fff9260)   /* [0]b0 squelch open, [0xa] debounce, [0x10] REG30 shadow */
-#define MAINDLG ((volatile u8*)0x1fff9518)   /* [0] layout 1/2/3, [8] -> ctx (+4 -> radio) */
-#define SYSCLK  (*(volatile u32*)0x1fff925c)
-#define SYST_LOAD (*(volatile u32*)0xE000E014)
-#define SYST_VAL  (*(volatile u32*)0xE000E018)
-
 #define NMAX 49
 typedef struct {
   u32 magic;
@@ -98,14 +71,14 @@ typedef struct {
   u8 ptt_mine, txvfo, txset, hlcol;       /* next 0xd press is ours; VFO that transmits (valid if txset); panel colour 1 green 2 red */
   u8 txidle, rebuild, wf, wfnew;      /* D008: rebuild = re-create the 3-VFO screen on the next tick; D009: waterfall shown, new row to draw */
   u32 hw_wf; u32 wfhead;              /* D009: waterfall window, newest history row */
-  u8 mk, mkhold, mklast, theme;       /* D010: marker bar; odd ticks holding a position (0=follows strongest). D015: mklast = strong peak seen last sweep (0xff none). D020: theme 0 Stock 1 Dark 2 Tactical */
+  u8 mk, mkhold, mklast, theme;       /* D010: marker bar; D060: held (0 follows the strongest, 1 peak lock, 2 by hand, until mk_until). D015: mklast = strong peak seen last sweep (0xff none). D020: theme 0 Stock 1 Dark 2 Tactical */
   u32 pg_ov;                          /* D012: Band Scope / Side Key PTT list overlay window (repainted on selection change) */
   /* D021: live CTCSS/DCS decode while receiving */
-  u8 tn_kind, tn_scan, tn_rxt, tn_hold;  /* 0 none, 1 CTCSS, 2 DCS N, 3 DCS I; REG_51 in scan mode by us; odd ticks receiving; odd ticks to keep the label after RX */
-  u16 tn_val, tn_rxval, tn_save, tn_r51; /* 0.1 Hz or DCS code (octal digits as a 9-bit value); D039: channel RX tone value (was raw REG_68/69); REG_51 to restore; REG_51 read */
+  u8 tn_kind, tn_scan, tn_none, txl;     /* 0 none, 1 CTCSS, 2 DCS N, 3 DCS I; REG_51 in scan mode by us; D057: "No tone" found (core tone.c); txl: card showing the TX tone + 1 (cards-rx-tx, was tn_pad0) */
+  u16 tn_val, tn_rxval, tn_save, tn_stock; /* 0.1 Hz or DCS code (octal digits as a 9-bit value); channel RX tone value; REG_51 to restore; D057: last stock REG_51 */
   u32 hw_tag;                          /* tone tag window over the receiving panel's top row (0 none) */
   u8 tn_slot, tag_slot, tag_sig, tag_pad; /* panel slot that last received; slot the tag sits on; what it shows */
-  u8 cap_req, tn_warn, tn_chk, tn_rxtone; /* cap_req: unused in this build;
+  u8 cap_req, tn_warn, tn_dcs, tn_rxtone; /* cap_req: unused in this build; tn_dcs: D057 a DCS code was decoded in this RX;
                                           D038: 0 undecided / 1 right tone / 2 not the channel's RX tone; ticks with nothing decoded; channel RX tone type */
   /* D024: PTT Delay */
   u8 pd_idx, pd_key, zfix, sk_hide;  /* D044: sk_hide = soft-key bar hidden (Radio Setting 17) */    /* D025: zfix = shared buffers saved, restore them when the PTT handler exits; delay setting (0 Off, 1..7 = PD_MS); raw key id whose PTT down is held back (0 none) */
@@ -124,15 +97,29 @@ typedef struct {
   u8 bw_a6f, bw_a65, bw_a63, bw_w;     /* last window's averages; samples in the window */
   u8 bw_cyc, bw_pad3, bw_pad4, bw_pad5; /* ticks, for cycling the three readings */
   u32 boot_t;                          /* D036: xTickCount at the last main-screen init (a restart makes it go backwards) */
+  u8 eat0, ptt_blk, kpad1, kpad2;      /* D056: long-0 press used by the scope (drop its stock key message); side keys (1 top, 2 SK1, 4 SK2) kept from keying TX off the main screen */
+  /* D057: common/tone.c state (times in ms) */
+  u16 tn_on, tn_pad1;                  /* receiving */
+  u32 tn_t0, tn_hold, tn_gap, tn_hz;   /* RX start; label kept until (0 = not held); squelch closed at (0 = open); frequency of this RX */
+  u32 tn_ts, tn_aw;                    /* scan mode last entered; receiver left tn_hz at (0 = home) */
+  u32 mk_until;                        /* D060: marker held until this now_ms() (mkhold 1 = locked on a peak, 2 = moved by hand) */
+  u32 seek_t;                          /* D061: now_ms() of the last recentre (core sweep.c, the tuned frequency moved) */
+  u8 tmk, tmk_pad[3];                  /* D061/D063: waterfall bars drawn on the last paint (core wfmark.c: 1 centre, 2 hand) */
+  s16 cal_pk, cal_nf;                  /* meter readings, read with peek: highest settled home dBm since the
+                                          scope last recentred (-200 none); average of it over ~32 reads, 1/128 dB (0 none) */
+  u16 tn_cv; u8 tn_cn, tn_cpad;        /* false DCS (core tone.c): DCS code being confirmed (kind << 12 | code); reads of it */
+  u32 tn_c0, tn_cl;                    /* its first and last read (ms) */
 } st_t;
 #define S ((st_t*)0x2001B000)
+#ifndef SMAGIC   /* build.sh -DSMAGIC=... for test builds */
 #define SMAGIC 0x50430003u   /* D005: changed per build so a flash without a power cycle starts clean */
+#endif
 
 static void st_init(void){
   if (S->magic == SMAGIC) return;
   u8 *p=(u8*)S; for (u32 i=0;i<sizeof(st_t);i++) p[i]=0;
   for (int i=0;i<NMAX;i++) S->dbm[i]=-200;
-  S->meter_dbm=-200; S->home_dbm=-200; S->other_dbm=-200; S->meter_t=-2000; S->other_t=-2000; S->scope_off=(CFG.scope_on!=1); S->rxslot=0xff; S->mklast=0xff; S->magic=SMAGIC;
+  S->meter_dbm=-200; S->home_dbm=-200; S->other_dbm=-200; S->meter_t=-2000; S->other_t=-2000; S->scope_off=(CFG.scope_on!=1); S->rxslot=0xff; S->mklast=0xff; S->cal_pk=-200; S->magic=SMAGIC;
 }
 
 static void th_install(void);   /* D020, below */
@@ -150,20 +137,35 @@ static void delay_us(u32 us){
 }
 
 /* same conversion as the stock firmware's RSSI read-out (0x2b292):
-   raw/2 - 160, minus 25 dB (19 dB when the channel's bandwidth field is 3) */
+   raw/2 - 160, minus 25 dB (19 dB when the channel's bandwidth field is 3).
+   Band terms (dB, per model, from build.sh SCOPE_CFLAGS; 0 = stock): the stock conversion has no band term, and a
+   tinySA Ultra bench run (2026-12-13, -110..-60 dBm into the antenna jack, Wide) read HA1G +3 dB at 146.52 and
+   -6 dB at 462.65, HA1UV -2 / -7. D089: the re-run through a 50 dB pad (the HA2's D088 check) read HA1G D087
+   (-3 / +6) at -2.2 / -3.0 dB, so HA1G -1 / +9; HA1UV D087U (+2 / +7) at -2.0 / -2.0 dB, so HA1UV +4 / +9.
+   Display only: squelch uses the raw value. */
+#ifndef RSSI_VHF_DB
+#define RSSI_VHF_DB 0
+#endif
+#ifndef RSSI_UHF_DB
+#define RSSI_UHF_DB 0
+#endif
+#define BAND_DB (S->home>=400000000u ? RSSI_UHF_DB : RSSI_VHF_DB)
 static s32 rssi_dbm(void){
   s32 raw=bk_read(0x67)&0x1ff; S->last_raw=(s16)raw;
-  return raw/2-160+S->corr+CFG.rssi_cal_db;
+  return raw/2-160+S->corr+CFG.rssi_cal_db+BAND_DB;
 }
-static s32 last_tdb(void){ return S->last_raw*5-1600+(S->corr+CFG.rssi_cal_db)*10; }  /* last reading, 0.1 dB */
+static s32 last_tdb(void){ return S->last_raw*5-1600+(S->corr+CFG.rssi_cal_db+BAND_DB)*10; }  /* last reading, 0.1 dB */
 static s16 smooth_t(s16 m,s32 t,int reset){ return (s16)((reset || m<=-2000 || t>m)? t : (m*3+t)/4); }
+/* whole-dB meter decay (bar): round down. C division rounds a negative sum toward 0, which left the bar up to 3 dB
+   above a steady level while the 0.1 dB label (smooth_t) sat on it */
+static s16 decay_db(s32 m,s32 d){ s32 s=m*3+d; return (s16)(s>=0? s/4 : -((3-s)/4)); }
 
 #define VFOLIST ((volatile u8*)0x1fffaacc)    /* [0] count, [3..] VFO ids in panel order */
 #define SELSLOT (*(volatile u8*)0x1fff9850)   /* highlighted panel slot */
 static u8 *radio_ptr(void){
   u32 ctx=*(volatile u32*)(MAINDLG+8); return ctx? *(u8**)(ctx+4) : 0;
 }
-static u32 rd32(const u8*p){ return p[0]|(p[1]<<8)|(p[2]<<16)|((u32)p[3]<<24); }
+#include "../../../common/util.c"
 
 /* scope on/off kept across power-off in bit 7 of global settings byte 0x49 (unused by stock and CHIRP:
    'rev_4'; every stock writer of 0x49 masks only bits 0-6).  Settings RAM copy = radio[0x28], loaded
@@ -171,6 +173,12 @@ static u32 rd32(const u8*p){ return p[0]|(p[1]<<8)|(p[2]<<16)|((u32)p[3]<<24); }
 #define EE_WRITE FN(0xf218,u32(*)(u32,u32,const u8*,u32))
 #define SET_SCOPE 0x49
 static u8 *settings_ptr(void){ u8 *r=radio_ptr(); return r? *(u8**)(r+0x28) : 0; }
+/* D056 / stage 2: the keypad lock check (settings +0x21 bit 0) is common/keys.c kp_locked. */
+static int on_main(void){ u32 h=*(volatile u32*)(MAINDLG+4); return h && S->hdlg && !S->pg_hwin; }
+/* port side of common/keys.c (with the add-on off, side keys and Prog PTT behave as stock) */
+static u8 *port_settings(void){ return settings_ptr(); }
+#define port_on_main on_main
+static int port_tx_main(void){ return !CFG.enable || on_main(); }
 /* scope span: 37 bars at 5 / 6.25 / 10 / 12.5 / 25 kHz.  Span code in EEPROM byte 0xFC (bits 0-2), just
    after the 0x60-byte settings block 0x9C..0xFB: no stock code reads or writes it (only the factory-reset
    copy of 100 bytes from 0xCCF4 covers it).  Code 0 (blank EEPROM / any other value) = 6.25 kHz. */
@@ -219,47 +227,37 @@ static void retune(u32 hz){
   bk_write(0x30,*(volatile u16*)(RXDRV+0x10));
 }
 
-static int npts(void){ u32 h=CFG.half_points; if (h>(NMAX-1)/2) h=(NMAX-1)/2; if(h<1)h=1; return (int)h; }
-
-/* D009 waterfall: history of quantised sweeps (level 0..7 per bar), ring of WF_ROWS rows of NMAX bytes in
-   free RAM above the D008 template (0x2001C000..0x2001CD65 with 70 rows; HC32F460 SRAM ends 0x20027FFF) */
+/* D058: the sweep, waterfall rows, marker lock and recentring are common/sweep.c (HA2 wf_db colour step,
+   default 3 dB = D022's rule).  D009 waterfall ring: WF_ROWS rows of NMAX bytes in free RAM above the D008
+   template (0x2001C000..0x2001CD65 with 70 rows; HC32F460 SRAM ends 0x20027FFF). */
 #define WF_ROWS 70   /* D026: 55 -> 70 rows (bottom label row and the 16 px freq bar merged into a 10 px info line) */
 #define WF ((u8*)0x2001C000)
-__attribute__((minsize,noinline)) static void wf_push(void){
-  if (!S->wf) return;
-  if (++S->wfhead>=WF_ROWS) S->wfhead=0;
-  u8 *row=WF+S->wfhead*NMAX;
-  int n=2*npts()+1, b=n/2; s32 sum=0; int cnt=0;
-  for (int i=0;i<n;i++){ s32 d=S->dbm[i]; if (d>S->dbm[b]) b=i; if (d>-190){ sum+=d; cnt++; } }
-  /* D022: colour relative to this sweep's average (the same reference as the marker lock): level 1 from
-     4 dB above it, one level per 3 dB, 7 from 22 dB up (a 12 dB signal = cyan, a locked 15 dB peak = level 4).  Was absolute (-116 dBm and up), so a weak but
-     audible signal that locked the marker could still be drawn as background. */
-  s32 av = cnt? sum/cnt : -200;
-  for (int i=0;i<NMAX;i++){ s32 d=S->dbm[i]-av; s32 q= (i>=n || d<4)? 0 : (d-1)/3; row[i]=(u8)(q>7?7:q); }
-  S->wfnew=1;
-  if (!S->mkhold){
-    S->mk=(u8)b;   /* D010: marker on the strongest bar */
-    /* D015: lock only on a peak that stands lock_margin dB above the sweep's average (a real signal, not a
-       momentary spike or the noise floor) AND that was already the standout on the previous sweep, so a
-       one-sweep spike cannot grab the 5 s dwell. */
-    int strong = cnt && (S->dbm[b]-(s16)(sum/cnt) >= (s16)CFG.lock_margin);
-    if (strong && S->mklast!=0xff && (int)S->mklast>=b-1 && (int)S->mklast<=b+1) S->mkhold=75;
-    S->mklast = strong? (u8)b : 0xff;
-  }
-}
-/* scope moves to a new centre: bars restart; the waterfall history slides sideways by whole bars (tuning
-   by the bar step keeps what was seen), anything else clears it */
-__attribute__((minsize)) static void recentre(u32 f){
-  s32 st=(s32)step_hz(), df=(s32)(f-S->scope_center), k=99;
-  if (S->scope_center && df%st==0) k=df/st;
-  S->scope_center=f; S->idx=-npts(); S->away=0;
-  for (int i=0;i<NMAX;i++) S->dbm[i]=-200;
-  for (int r=0;r<WF_ROWS;r++){ u8 *row=WF+r*NMAX;
-    if (k>=0){ for (int i=0;i<NMAX;i++) row[i]= i+k<NMAX? row[i+k] : 0; }
-    else for (int i=NMAX-1;i>=0;i--) row[i]= i+k>=0? row[i+k] : 0;
-  }
-  S->wfnew=1;
-}
+#define SW_BAR S->dbm
+#define SW_CENTER S->scope_center
+#define SW_HALF CFG.half_points
+#define SW_STEP() step_hz()
+#define SW_READ() rssi_dbm()
+#define WF_ACTIVE S->wf               /* bars view: no history, the marker is not drawn */
+#define WF_DB 3
+/* D060: the marker hold is timed in ms from the RTOS tick count (now_ms), not counted in radio ticks: the radio tick
+   slows in battery save, which stretched the ~5 s hold to 12-25 s on the HA1G (stage 3). A peak lock is renewed every
+   sweep its bar is still a strong peak (MK_RENEW), so the hold runs ~5 s from when the carrier goes; before, the lock
+   was only re-armed after it ran out, so what was left of it at carrier end (0-5 s) was what showed. scope_tick
+   releases the hold.
+   D061: peak lock 7.5 s (was 5 s; by hand stays 5 s). The last sweep that renews the lock ends ~1-1.5 s before the
+   key-up ends (a sweep takes about that long, and it needs the carrier on its bar), so 5 s gave the 3-4 s release
+   measured on the radio after the key-up; 7.5 s gives about 6 s, the target. */
+#define MK_HOLD_MS 7500u     /* peak lock */
+#define MK_HAND_MS 5000u     /* moved by hand (Up/Down/knob), so Menu can tune */
+static u32 now_ms(void);
+static void wf_tuned_tick(void);   /* D061/D063: common/wfmark.c, included before draw_scope */
+static void mk_hold_ms(u8 kind){ S->mkhold=kind; S->mk_until=now_ms()+(kind==1? MK_HOLD_MS : MK_HAND_MS); }
+#define MK_HOLDING() (S->mkhold)
+#define MK_HOLD (mk_hold_ms(1), 1)
+#define MK_RENEW() do{ if (S->mkhold==1) S->mk_until=now_ms()+MK_HOLD_MS; }while(0)
+#define SW_SWEEP_DONE() ((void)0)
+#define SW_RECENTRE_EXTRA() (S->away=0, S->cal_pk=-200, S->cal_nf=0)
+#include "../../../common/sweep.c"
 
 /* one hop: measure n points of the sweep, then straight back to the home channel */
 static void hop_maybe(int busy, u32 want){
@@ -268,17 +266,8 @@ static void hop_maybe(int busy, u32 want){
   if (S->scope_off || busy || !oncentre || S->quiet<=qt) return;
   if (CFG.meter_every && S->mdue>=CFG.meter_every) return;   /* let the meter take a settled reading first */
   S->nohop=0;
-  int h=npts();
-  if (S->idx<-h || S->idx>h) S->idx=-h;
-  u32 n=want? CFG.dw_pts : CFG.pts_per_hop; if (S->wf) n*=2; if(n<1)n=1; if(n>8)n=8;   /* D009: waterfall sweeps twice as fast */
-  for (u32 k=0;k<n;k++){
-    u32 f=S->home+(u32)(S->idx*(s32)step_hz());
-    retune(f);              /* centre point too, so all bars are measured the same way */
-    delay_us(CFG.dwell_us);
-    S->dbm[h+S->idx]=(s16)rssi_dbm();
-    if (++S->idx>h){ S->idx=-h; wf_push(); }   /* D009: a finished sweep is one waterfall row */
-  }
-  retune(S->home);           /* straight back to the home channel */
+  u32 n=want? CFG.dw_pts : CFG.pts_per_hop; if (S->wf) n*=2;   /* D009: waterfall sweeps twice as fast */
+  sweep_points(n);
 }
 
 static u32 want_freq(void){
@@ -333,58 +322,31 @@ static int tone_short(char *b);
    ~0.6 s, REG_51 goes to scan mode (written back when the squelch closes) to find a tone far from it.
    Nothing found after ~1.5 s = "No tone" in yellow.  No RX tone set = never yellow. */
 #define DCS_WORD FN(0x97a2,u32(*)(u32,u32))     /* stock: (9-bit code, inverted) -> 23-bit DCS word */
-#define TN_CHK 10
-static u32 dcs_canon(u32 w,u32 *kind){ u32 i=DCS_INDEX(w,2); *kind=2; if (i>=105){ *kind=3; i=DCS_INDEX(w^0x7fffffu,2); } return i; }
-static int tone_same(void){
-  u32 t=S->tn_rxtone, v=S->tn_rxval;
-  if (t==1){ if (S->tn_kind!=1) return 0; if (v<50) v=CTCSS_TAB[v]; s32 e=(s32)S->tn_val-(s32)v; if (e<0) e=-e; return e*100<=(s32)v; }
-  if (S->tn_kind<2) return 0;
-  u32 kind, i=dcs_canon(DCS_WORD(v,t==3),&kind);
-  return i<105 && kind==S->tn_kind && DCS_TAB[i]==S->tn_val;
+/* D057: the decoder is common/tone.c (the HA2 D031-D035 one: REG_68 / REG_69+6A read separately, ms timing,
+   dual-watch gaps). Port side: */
+#define RTOS_TICKS (*(volatile u32*)0x1fff94a0)   /* xTickCount (vTaskSetTimeOutState 0x12b6a: struct 0x1fff9494 + 0xc) */
+static u32 pd_hz(void){   /* RTOS tick rate from SysTick: clock source bit 2 = core clock, else core / 8 */
+  u32 clk=SYSCLK; if (!((*(volatile u32*)0xE000E010)&4)) clk/=8;
+  u32 hz=clk/((SYST_LOAD&0xffffff)+1); return (hz<100 || hz>10000)? 1000 : hz;
 }
-static int tone_warn(void){ return S->tn_warn==2; }
-void tone_tick(int tx){
-  if (tx){ S->tn_scan=0; S->tn_rxt=0; return; }     /* stock TX set-up owns REG_51 now */
-  if (!S->rx){
-    if (S->tn_scan){ S->tn_scan=0; if ((bk_read(0x51)&0xffff)==0x300) bk_write(0x51,S->tn_save); }
-    if (S->tn_rxt){ S->tn_rxt=0; S->tn_hold=45; }   /* keep the label ~3 s after the signal drops */
-    else if (S->tn_hold && !--S->tn_hold){ S->tn_kind=0; S->dirty=1; }
-    return;
-  }
-  if (S->tn_rxt==0){ S->tn_kind=0; S->tn_hold=0; S->tn_warn=0; S->tn_chk=0; S->dirty=1; }
-  if (S->tn_rxt<255) S->tn_rxt++;
-  u32 r51=bk_read(0x51)&0xffff; S->tn_r51=(u16)r51;
-  if (S->tn_rxt==1){ u8 *r=radio_ptr(); u8 *ch= r? *(u8**)(r+0x144) : 0;
-    S->tn_rxtone= ch? ch[0x18]>>6 : 0; S->tn_rxval= ch? (u16)(((ch[0x18]&0xf)<<8)|ch[0x19]) : 0; }
-  if (!S->tn_rxtone) S->tn_warn=1;
-  if (!(r51&0x8000) && r51!=0x300){ S->tn_save=(u16)r51; bk_write(0x51,0x300); S->tn_scan=1; return; }
-  u32 dcs=0; u16 ctc=0; u32 k=CX_RESULT(&dcs,&ctc);
-  if (k==1 && ctc>=600 && ctc<=2600){
-    u16 v=ctc; s32 best=0x7fff;            /* nearest standard tone within 1 %, else the measured value */
-    for (int i=0;i<50;i++){ s32 e=(s32)ctc-CTCSS_TAB[i]; if (e<0)e=-e; if (e*100<=(s32)CTCSS_TAB[i] && e<best){ best=e; v=CTCSS_TAB[i]; } }
-    if (S->tn_kind!=1 || S->tn_val!=v){ S->tn_kind=1; S->tn_val=v; S->dirty=1; }
-  } else if (k==2){
-    u32 kind=2, i=DCS_INDEX(dcs,2); if (i>=105){ kind=3; i=DCS_INDEX(dcs^0x7fffffu,2); }   /* inverted: complement, then normal search */
-    if (i<105 && (S->tn_kind!=kind || S->tn_val!=DCS_TAB[i])){ S->tn_kind=(u8)kind; S->tn_val=DCS_TAB[i]; S->dirty=1; }
-  }
-  if (S->tn_rxtone){                                   /* D039 verdict */
-    if (S->tn_kind){ u8 w= tone_same()? 1:2; if (w!=S->tn_warn){ S->tn_warn=w; S->dirty=1; } }
-    else if (!S->tn_scan){ if (++S->tn_chk>=TN_CHK && (r51&0x8000)){ S->tn_save=(u16)r51; bk_write(0x51,0x300); S->tn_scan=1; } }
-    else if (S->tn_rxt>22 && S->tn_warn!=2){ S->tn_warn=2; S->dirty=1; }
-  }
+static u32 now_ms(void){ u32 hz=pd_hz(); return RTOS_TICKS*(1000u/(hz>1000? 1000 : hz)); }
+static const u8 *port_tone_channel(u8 *r){ return *(u8**)(r+0x144); }   /* the record the stock RX set-up 0x10652 uses */
+#define PORT_TUNED S->home
+#define TONE_DIRTY() (S->dirty=1)
+#define TONE_LOG(ev,d) ((void)0)
+#define TONE_LOG_TICK(ctx,rx) ((void)0)
+#define TONE_DIAG(...)
+/* cards-rx-tx / cards-txlabel: port side of the TX tone tag (core tone.c txl_set, tag_update / tag_cb below). The
+   tone sent: the current record (radio+0x144, which the stock TX set-up uses) +0x1b, or +0x18 with Talk Around /
+   Freq Reversal (+0x1e bits 4 / 3; build_tafr.py: TX then uses the RX tone). */
+static int port_txl_tone(u32 *t,u32 *v){
+  u8 *r=radio_ptr(); const u8 *ch= r? *(u8**)(r+0x144) : 0;
+  if (!ch) return 0;
+  u32 o= (ch[0x1e]&0x18)? 0x18 : 0x1b;
+  *t=ch[o]>>6; *v=((ch[o]&0xfu)<<8)|ch[o+1]; return *t!=0;
 }
-/* label text: "CTC 141.3", "DCS 023N", "No tone" (after ~1.5 s of RX with nothing found), else 0.
-   Shown as a tag at the right of the receiving VFO panel's top row (2026-11-26), not on the meter. */
-int tone_label(char *b){
-  char *p=b;
-  if (S->tn_rxtone && !S->tn_warn) return 0;          /* D038: RX-tone channel, verdict not in yet */
-  if (S->tn_kind==1){ p[0]='C';p[1]='T';p[2]='C';p[3]=' '; p=utoa_(S->tn_val/10,p+4); *p++='.'; *p++='0'+S->tn_val%10; *p=0; }
-  else if (S->tn_kind>=2){ u16 v=S->tn_val; p[0]='D';p[1]='C';p[2]='S';p[3]=' '; p[4]='0'+((v>>6)&7); p[5]='0'+((v>>3)&7); p[6]='0'+(v&7);
-    p[7]= S->tn_kind==2? 'N':'I'; p[8]=0; p+=8; }
-  else if (S->rx && S->tn_rxt>22){ p[0]='N';p[1]='o';p[2]=' ';p[3]='t';p[4]='o';p[5]='n';p[6]='e';p[7]=0; }
-  else return 0;
-  return 1;
-}
+static int txl_slot(void);
+#include "../../../common/tone.c"
 /* D031: short form for the waterfall info line (<= 38 px): "C141.3", "D023N", "No tn" */
 static int tone_short(char *b){
   if (S->tn_kind==1){ b[0]='C'; char *p=utoa_(S->tn_val/10,b+1); *p++='.'; *p++='0'+S->tn_val%10; *p=0; return 1; }
@@ -452,7 +414,8 @@ void scope_tick(u8 *r){
   { u8 *ch=*(u8**)(r+0x144); S->corr = !ch ? -7 : ((ch[0xf]&3)==3 ? -19 : -25); }
   { u8 rx = !tx && (RXDRV[0]&1); if (rx!=S->rx){ S->rx=rx; S->dirty=1; S->tick=0; } }
   if (S->rebuild){ S->rebuild=0; main_rebuild(); }
-  if (S->mkhold && !--S->mkhold) S->wfnew=1;   /* D010: manual marker released after ~5 s */
+  if (S->mkhold && (s32)(now_ms()-S->mk_until)>=0){ S->mkhold=0; S->wfnew=1; }   /* D010/D060: marker released after ~5 s */
+  if (S->hw_wf) wf_tuned_tick();      /* D061/D063: centre / hand bar shown / hidden (core wfmark.c) */
   int haswin = S->hw_scope || S->hw_meter;
   if (!haswin) { S->quiet=0; return; }
 
@@ -466,9 +429,10 @@ void scope_tick(u8 *r){
   if (tx) S->txidle=0;
   else if (S->txset && ++S->txidle>30) S->txset=0;   /* PTT pressed but TX never started (~1 s) */
   rx_panels(0);                       /* green panel follows the VFO that receives */
-  if (CFG.tone_decode) tone_tick(tx);
+  txl_set(S->txon? txl_slot() : -1);     /* cards-rx-tx: TX tone on the transmitting card (core tone.c) */
+  if (CFG.tone_decode) tone_tick(r, tx, S->rx);   /* D057: common/tone.c */
   if (CFG.bw_detect) bw_tick(tx);         /* D031 */
-  if (CFG.tone_decode || CFG.bw_detect) tag_update();
+  if (CFG.tone_decode || CFG.bw_detect || S->txl || S->hw_tag) tag_update();   /* cards-txlabel: the TX tone tag too */
   if (tx){ S->meter_dbm=-200; S->meter_t=-2000; S->home_dbm=-200; S->quiet=0; S->intx=1; S->dirty=1; }
   else if (S->settle){ S->settle--; }
   else if (S->nohop<=CFG.meter_gap){ if (S->mdue<255) S->mdue++; }  /* receiver still settling after a hop */
@@ -477,14 +441,16 @@ void scope_tick(u8 *r){
     s32 d=rssi_dbm();
     if (!want || S->home==want){
       S->home_dbm=(s16)d;
+      if (d>S->cal_pk) S->cal_pk=(s16)d;
+      S->cal_nf=(s16)(S->cal_nf? S->cal_nf+(d*128-S->cal_nf)/32 : d*128);
       S->meter_t=smooth_t(S->meter_t,last_tdb(),S->intx || S->meter_dbm<=-200);
       if (S->intx || S->meter_dbm<=-200 || d>S->meter_dbm) S->meter_dbm=(s16)d;
-      else S->meter_dbm=(s16)((S->meter_dbm*3+d)/4);   /* fast attack, slow decay */
+      else S->meter_dbm=decay_db(S->meter_dbm,d);   /* fast attack, slow decay */
       S->intx=0;
     } else {
       S->other_t=smooth_t(S->other_t,last_tdb(),S->other_dbm<=-200);
       if (S->other_dbm<=-200 || d>S->other_dbm) S->other_dbm=(s16)d;
-      else S->other_dbm=(s16)((S->other_dbm*3+d)/4);
+      else S->other_dbm=decay_db(S->other_dbm,d);
     }
     S->dirty=1;
   }
@@ -522,47 +488,24 @@ void scope_tick(u8 *r){
    bits the RGB565 panel drops (R&7=5, G&3=2, B&7=6), so a colour read back and set again (GUI_GetColor)
    is not mapped twice.  Our code tags colours in the alpha byte: 0xFE = use the background rule even
    via SetColor (fills of backgrounds), 0xFD = final colour, do not touch (waterfall palettes). */
-typedef struct { u8 bg[3], fg[3], hi[3]; u8 cb[5][3], cf[5][3]; } theme_t;
-static const theme_t THEMES[2]={
-  { {14,16,20},{215,220,228},{235,240,250},                                   /* Dark */
-    {{28,48,92},{30,36,48},{0,84,36},{118,0,0},{100,90,0}},
-    {{100,140,225},{0,130,170},{0,150,55},{200,40,40},{190,170,0}} },
-  { {22,20,14},{196,186,146},{222,214,176},                                   /* Tactical */
-    {{58,68,36},{48,42,28},{34,78,26},{110,34,18},{110,96,30}},
-    {{150,138,82},{190,150,40},{84,130,40},{170,60,30},{200,170,60}} },
-};
-#define TH_SIG 0x050206u
-#define TH_SIGM 0x070307u
-static u32 th_rgb(const u8 *c,u32 k){ return 0xFF000000u|((c[0]*k/255)<<16)|((c[1]*k/255)<<8)|(c[2]*k/255); }
-static u32 th_lerp(const u8 *a,const u8 *b,u32 t){   /* a..b, t 0..255 */
-  u32 r=0xFF000000u; for (int i=0;i<3;i++) r|=((a[i]*(255-t)+b[i]*t)/255)<<(16-8*i); return r; }
-__attribute__((noinline)) u32 th_map(u32 c,int bgp){
-  u32 a=c>>24; c|=0xFF000000u;
-  if (a==0xFD) return c;
-  if (a==0xFE) bgp=1;
-  if (S->magic!=SMAGIC || !S->theme || S->theme>2) return c;
-  if ((c&TH_SIGM)==TH_SIG) return c;            /* already ours */
-  const theme_t *t=&THEMES[S->theme-1];
-  u32 r=(c>>16)&255, g=(c>>8)&255, b=c&255, mx=r>g?r:g, mn=r<g?r:g, o;
-  if (b>mx) mx=b; if (b<mn) mn=b;
-  if (mx-mn<40 || (mx-mn)*3<mx){                /* neutral: white <-> background, black <-> text */
-    u32 L=(r*77+g*150+b*29)>>8;
-    o = (!bgp && L>=245)? th_rgb(t->hi,255) : th_lerp(t->fg,t->bg,L);
-  } else {
-    int k;
-    if (b==mx) k = g*8>b*5? 1 : 0;              /* cyan / blue */
-    else if (g==mx) k = r*8>g*5? 4 : 2;         /* yellow / green */
-    else k = g*8>r*5? 4 : 3;                    /* yellow / red */
-    o = th_rgb(bgp? t->cb[k] : t->cf[k], (mx+255)/2);
-  }
-  return (o&~TH_SIGM)|TH_SIG;
-}
+#include "../../../common/theme.c"
+/* th_map: common/theme.c (D058: the HA2 D020 version, alpha 0 mapped like 0xFF, 0x01..0xFC unchanged) */
 #define TH_SETCOLOR FN(0x55008,void(*)(u32))
 #define TH_SETBK    FN(0x54f50,void(*)(u32))
 #define TH_C2I      FN(0x45728,u32(*)(u32))
 void th_setcolor(u32 c){ TH_SETCOLOR(th_map(c,0)); }
 void th_setbk(u32 c){ TH_SETBK(th_map(c,1)); }
 u32 th_pal(u32 c){ return TH_C2I(th_map(c,0)); }       /* 0x45c50: bitmap palette entry -> index */
+/* D059: the status-bar and main-menu icons are 24-bit bitmaps (alpha byte + RGB565, method tables 0x67bcc /
+   0x67bdc) with no palette, so th_pal never sees them. Their draw loop (0x43b9c) converts every pixel, opaque
+   or blended, through an Index2Color pointer taken from a literal (0x4e1c4 / 0x4e1e4, build_scope.py); these
+   wrappers recolour it. Near-white pixels (icon insides, boxes) take the background rule, as HA2 th_pal does,
+   so a white box on the status bar turns dark instead of glowing. Stock theme: th_map returns the colour unchanged. */
+#define TH_I565  FN(0x45c94,u32(*)(u32))
+#define TH_IM565 FN(0x45cc4,u32(*)(u32))
+static u32 th_icon(u32 c){ return th_map(c,(c&0xF0F0F0u)==0xF0F0F0u); }
+u32 th_bi565(u32 i){ return th_icon(TH_I565(i)); }
+u32 th_bim565(u32 i){ return th_icon(TH_IM565(i)); }
 const u32 TH_API[3]={(u32)th_setcolor, (u32)th_setbk, 0x55029};
 #define TH_PTR (*(volatile u32*)0x1fffafdc)
 static void th_install(void){ if (TH_PTR!=(u32)TH_API) TH_PTR=(u32)TH_API; }
@@ -581,10 +524,7 @@ static u32 TRAW(u32 c){ return S->theme? (c&0xFFFFFFu)|0xFD000000u : c; }  /* fi
 #define C_EMPTY 0xFFE8E8E8u
 #define C_RX    0xFF00A000u
 
-typedef struct { s16 x0,y0,x1,y1; } rect_t;
-static void fill(u32 c,int x0,int y0,int x1,int y1){ if(x1<x0||y1<y0)return; GUI_SetColor(c); GUI_FillRect(x0,y0,x1,y1); }
-static void text(const char*s,int x0,int y0,int x1,int y1,int al){ rect_t r={x0,y0,x1,y1}; GUI_DispStrRect(s,&r,al,0); }
-static char *utoa_(u32 v,char*p){ char t[12];int n=0; do{t[n++]='0'+v%10;v/=10;}while(v); while(n)*p++=t[--n]; *p=0; return p; }
+#include "../../../common/draw.c"
 
 static int dbm_x(s32 d,int w){ /* S-meter: S1(-141) .. S9+40(-53) */
   s32 v=d+141; if(v<0)v=0; if(v>88)v=88; return (int)(v*w/88);
@@ -606,8 +546,6 @@ static u32 panel_bg(void){
 }
 static u32 th_mix(u32 bg,u32 fg);
 static u32 lum(u32 c){ return ((c>>16)&255)*3+((c>>8)&255)*6+(c&255); }   /* 0..2550 */
-static u32 mix(u32 a,u32 b){ /* 3/4 a + 1/4 b */
-  u32 r=0xFF000000u; for (int s=0;s<24;s+=8){ u32 x=((a>>s)&255)*3+((b>>s)&255); r|=((x/4)&255)<<s; } return r; }
 /* D020: empty meter bar = mix of the themed background and text colours */
 static u32 th_mix(u32 bg,u32 fg){ return S->theme? TRAW(mix(th_map(bg,1),th_map(fg,0))) : mix(bg,fg); }
 
@@ -694,6 +632,10 @@ __attribute__((minsize)) static void draw_meter(int w){
   }
 }
 
+/* D063: common/wfmark.c, the waterfall page's centre bar and hand (marker) bar in the scope strip */
+#define MK_BY_HAND() (S->mkhold==2)
+#define MK_HAND_T()  (S->mk_until-MK_HAND_MS)
+#include "../../../common/wfmark.c"
 /* bars from row y0 to y1, labels on row ly..ly+8 (D009: also used at the top of the waterfall) */
 #define w 160
 __attribute__((minsize)) static void draw_scope(int y0,int y1,int ly){
@@ -709,8 +651,15 @@ __attribute__((minsize)) static void draw_scope(int y0,int y1,int ly){
     if (d>-199 && bh<1) bh=1;
     if (bh>H) bh=H;
     int bx=x0+i*bw, bx1=bx+bw-2; if (bw<3) bx1=bx;
+    u32 cb=i==h?C_CBAR:C_BAR;
+    if (!ly && wf_marked(i,h)){        /* D063: waterfall strip: centre / hand bar, the column seen through glass */
+      fill(wf_glass(C_EMPTY),bx,y0,bx1,y1-bh);
+      if (bh) fill(wf_glass(cb),bx,y1-bh+1,bx1,y1);
+      if (bx1<bx+bw-1) fill(wf_glass(TBG(C_BG)),bx1+1,y0,bx+bw-1,y1);
+      continue;
+    }
     fill(C_EMPTY,bx,y0,bx1,y1-bh);
-    if (bh) fill(i==h?C_CBAR:C_BAR,bx,y1-bh+1,bx1,y1);
+    if (bh) fill(cb,bx,y1-bh+1,bx1,y1);
   }
   if (ly){
     char b[16],*p; u32 sp=(u32)h*step_hz()/100;  /* in 0.1 kHz */
@@ -746,6 +695,7 @@ __attribute__((minsize)) static void draw_wf(void){
   if (f){ fmt_f(f,b); GUI_SetColor(0xFFFFFFFFu); text(b,107,1,159,9,1); }
   { char t[16];
     if (!S->txon && tone_label(t)){ int y=tone_warn(); fill(y? C_AMB : C_RX,53,0,106,9); GUI_SetColor(y? 0xFF000000u : 0xFFFFFFFFu); text(t,53,1,106,9,2); } }
+  wf_marks_begin();                   /* D063: centre / hand bar in the scope strip (core wfmark.c) */
   draw_scope(10,25,0);
   for (int t=0;t<3;t++){ int mx=x0+S->mk*bw+1; fill(0xFFE00000u,mx-2+t,10+t,mx+2-t,10+t); }   /* D010: red marker triangle */
   fill(TBG(C_BG),0,26,x0-1,95); fill(TBG(C_BG),x0+bw*n,26,159,95);
@@ -756,7 +706,6 @@ __attribute__((minsize)) static void draw_wf(void){
   }
 }
 
-typedef struct { s32 MsgId; u32 hWin; u32 hSrc; void *p; } wmmsg_t;
 
 __attribute__((minsize)) static void cb_win(wmmsg_t *m){
   if (m->MsgId==0x0f){            /* WM_PAINT */
@@ -785,7 +734,7 @@ void dlg_hook(wmmsg_t *m){
   u8 lay=MAINDLG[0];
   u32 ctx=*(volatile u32*)(MAINDLG+8);
   if (ctx){ u8 *radio=*(u8**)(ctx+4); if (radio && (radio[0xa]&0x40)) return; }
-  S->layout=lay; S->hw_meter=0; S->hw_scope=0; S->hw_wf=0; S->hdlg=m->hWin; S->rxslot=0xff; S->hw_tag=0; S->tag_slot=0xff;
+  S->layout=lay; S->hw_meter=0; S->hw_scope=0; S->hw_wf=0; S->hdlg=m->hWin; S->rxslot=0xff; S->txl=0; S->hw_tag=0; S->tag_slot=0xff;
   if (lay==1){
     S->hw_meter=WM_CreateChild(0,0,160,16,m->hWin,3,(void*)cb_win,0);  /* SHOW|HASTRANS */
     S->hw_scope=WM_CreateChild(0,82,160,30,m->hWin,3,(void*)cb_win,0);
@@ -848,10 +797,10 @@ __attribute__((minsize)) u32 wf_key(u32 ctx){
        D016 wrongly required event 4 for down, so down was swallowed (only up worked) and the first
        turns felt dead until an event 5 happened to arrive. */
     int m=S->mk+(ev==5? 1 : -1); if (m>=0 && m<=2*h) S->mk=(u8)m;
-    S->mkhold=75; S->wfnew=1; return 0;            /* hold ~5 s so Menu can tune; edge-stop, no retune */
+    mk_hold_ms(2); S->wfnew=1; return 0;           /* hold ~5 s so Menu can tune; edge-stop, no retune */
   }
   if (ev!=3) return 0;
-  if (c!=4){ int m=S->mk+(c==7? 1 : -1); if (m>=0 && m<=2*h) S->mk=(u8)m; S->mkhold=75; S->wfnew=1; return 0; }
+  if (c!=4){ int m=S->mk+(c==7? 1 : -1); if (m>=0 && m<=2*h) S->mk=(u8)m; mk_hold_ms(2); S->wfnew=1; return 0; }
   u8 *rp=radio_ptr(); if (!rp || !S->scope_center) return 0;
   u8 v=CUR_VFO(rp,0xff)[2];
   if (rp[v*6+0xb4]!=2) return 0;                    /* channel mode: no retune */
@@ -914,6 +863,12 @@ __attribute__((minsize)) static u8 rx_slot(u8 *col){
   for (u8 i=0;i<n;i++) if ((VFOLIST[3+i]&3)==(u8)(l-'A')) return i;
   return 0xff;
 }
+/* cards-rx-tx: the card that transmits: the one card of the single view, or the red card (rx_slot: the VFO keyed) */
+static int txl_slot(void){
+  if (!S->hdlg) return -1;
+  if (S->layout==1) return 0;
+  return S->layout>=2 && S->hlcol==2 && S->rxslot<3 ? (int)S->rxslot : -1;
+}
 __attribute__((minsize)) static void rx_panels(int force){
   u8 col; u8 want=rx_slot(&col);
   if (want==0xff) col=0;
@@ -926,7 +881,9 @@ __attribute__((minsize)) static void rx_panels(int force){
    in stock colours, so the receiving panel is made green again right after */
 #define PANEL_FILL FN(0x19148,void(*)(u32,u32,u32,u32,u32))
 #define PANEL_BG   FN(0x1925c,void(*)(u32,u32,u32))
-void fill_hook(u32 a,u32 b,u32 c,u32 d,u32 e){ PANEL_FILL(a,b,c,d,e); st_init(); if (S->rxslot!=0xff) panel_paint(S->rxslot,S->hlcol? S->hlcol : 1); }
+void fill_hook(u32 a,u32 b,u32 c,u32 d,u32 e){
+  PANEL_FILL(a,b,c,d,e); st_init(); if (S->rxslot!=0xff) panel_paint(S->rxslot,S->hlcol? S->hlcol : 1);
+}
 void bg_hook(u32 a,u32 b,u32 c){ PANEL_BG(a,b,c); st_init(); if (S->rxslot!=0xff) panel_paint(S->rxslot,S->hlcol? S->hlcol : 1); }
 
 /* ---------------- D008: 3-VFO cards 32 px with the CH-n row while the scope is off -------------------
@@ -1076,13 +1033,14 @@ __attribute__((minsize)) static void main_rebuild(void){
 static void tag_cb(wmmsg_t *m);
 /* D031: two tags share this code: k=0 tone (x92..145, panel top row), k=1 narrow/wide
    (1/2 VFOs: freq row x110..145 left of the stock W/N letter; 3 VFOs: top row x58..89, left of the tone tag) */
-static int tag_text(int k,char *b){ return k? bw_label(b) : tone_label(b); }
+/* cards-txlabel: while a card transmits with a TX tone (S->txl), the tone tag (k=0) sits on that card and shows the
+   tone sent ("CTC 100.0", "DCS 023N"), same window, place and font as the RX tag */
+static int tag_text(int k,char *b){ return k? bw_label(b) : S->txl? tx_tone_label(b) : tone_label(b); }
 static u8 str_sig(const char *b,int x){ u32 h=7u+(u32)x; while (*b) h=h*31u+(u8)*b++; return (u8)(h^(h>>8)^(h>>16))|1; }
 static void tag_drop(int k){ u32 *hw= k? &S->hw_bw : &S->hw_tag; if (*hw){ u32 h=*hw; *hw=0; WM_DeleteWin2(h); } if (k) S->bw_slot=0xff; else S->tag_slot=0xff; }
-static int win_rect(u32 h,s16 *r){ u8 *p=ALLOC_LockH(h); if (!p) return 0; for (int i=0;i<4;i++) r[i]=((s16*)p)[i]; ALLOC_UnlockH(&p); return 1; }
 static void tag_one(int k,u8 slot){
   u32 *hw= k? &S->hw_bw : &S->hw_tag; u8 *ts= k? &S->bw_slot : &S->tag_slot; u8 *sg= k? &S->bw_sig : &S->tag_sig; u8 *pd= k? &S->bw_pad : &S->tag_pad;
-  char b[16]; u8 sig= tag_text(k,b)? str_sig(b, k? bw_warn() : tone_warn()) : 0;
+  char b[16]; u8 sig= tag_text(k,b)? str_sig(b, k? bw_warn() : S->txl? 3 : tone_warn()) : 0;
   if (!sig) slot=0xff;
   if (slot==0xff){ if (*hw) tag_drop(k); *sg=0; return; }
   if (!*hw || *ts!=slot){
@@ -1094,16 +1052,18 @@ static void tag_one(int k,u8 slot){
     int x=92, w=54;
     if (k){ if (S->layout>=3) x= CFG.bw_diag? 46:58; else x= CFG.bw_diag? 98:110; w=(S->layout>=3? 90:146)-x; }
     *hw=WM_CreateChild(x,y,w,h,S->hdlg,3,(void*)tag_cb,0);       /* SHOW|HASTRANS: only the box is drawn */
-    *ts=slot; *sg=sig; return;
+    *ts=slot; *sg=sig; *pd=(u8)(S->rxslot==slot); return;          /* cards-txlabel: colour state set too (no repaint next tick) */
   }
   if (sig!=*sg){ *sg=sig; WM_Invalidate(*hw); }
   else if (S->layout>=2 && ((S->rxslot==slot)!=*pd)){ *pd=(S->rxslot==slot); WM_Invalidate(*hw); }   /* panel green <-> stock: swap the tag colours */
 }
 void tag_update(void){
   if (S->layout<2) S->tn_slot=0; else if (S->rx && S->rxslot!=0xff) S->tn_slot=S->rxslot;
-  u8 slot=S->tn_slot;
-  if (!S->hdlg || !S->hw_meter || S->hw_wf || S->txon) slot=0xff;      /* not on the waterfall page or while transmitting */
-  tag_one(0, CFG.tone_decode? slot : 0xff);
+  u8 slot=S->tn_slot, ts= S->txl? (u8)(S->txl-1u) : slot;          /* cards-txlabel: the TX tone tag on the transmitting card */
+  if (!S->hdlg || !S->hw_meter || S->hw_wf) slot=ts=0xff;             /* not on the waterfall page */
+  if (S->txon) slot=0xff;                                             /* RX tags gone while transmitting */
+  if (!S->txl) ts=slot;
+  tag_one(0, (CFG.tone_decode || S->txl)? ts : 0xff);
   tag_one(1, CFG.bw_detect? slot : 0xff);
   if (S->hw_wf){                                                     /* D031: the waterfall info line shows them instead (W1) */
     char b[16]; u8 w=0;
@@ -1119,7 +1079,11 @@ static void tag_cb(wmmsg_t *m){
     int h=r[3]-r[1], w=r[2]-r[0];
     int green = S->layout>=2 && S->rxslot==(k? S->bw_slot : S->tag_slot) && S->hlcol==1;   /* panel already green: white tag */
     u32 bg= green? 0xFFFFFFFFu : C_RX, fg= green? C_RX : 0xFFFFFFFFu;
-    if (k? bw_warn() : tone_warn()){ bg=C_AMB; fg=0xFF000000u; }     /* signal is not what the channel is set to (D038: tone too) */
+    if (!k && S->txl){                                               /* cards-txlabel: TX tone, the RX rule in red: red tag, */
+      int red = S->layout>=2 && S->rxslot==S->tag_slot && S->hlcol==2;   /* white text; on the red card white tag, red text */
+      bg= red? 0xFFFFFFFFu : C_TXP; fg= red? C_TXP : 0xFFFFFFFFu;
+    }
+    else if (k? bw_warn() : tone_warn()){ bg=C_AMB; fg=0xFF000000u; }     /* signal is not what the channel is set to (D038: tone too) */
     fill(bg,0,0,w,h);
     GUI_SetFont((S->layout==3 || (k && CFG.bw_diag))? FONT8 : FONT10); GUI_SetTextMode(2); GUI_SetColor(fg);
     text(b,0,0,w,h,2|12);                                    /* centred both ways */
@@ -1363,11 +1327,13 @@ void sk_map(u32 id,u8 *msg){
 /* standby-screen key events (stock hidden-code handler 0x3b862): ev 1 = down, 2 = long press,
    3 = short release, 4 = release after long press.  Long press of the toggle key shows/hides the scope
    (and stops/starts the sweep); the key's own stock function is left alone. */
+static int long0_press(u32 key, u32 ev);   /* common/keys.c, included below */
 void key_hook(u32 key, u32 ev){
   st_init();
-  if (!CFG.toggle_key || key!=CFG.toggle_key || ev!=2) return;
-  scope_cycle();
+  long0_press(key, ev);                          /* common/keys.c (D056 rules) */
 }
+/* D056: long press 0 also opened the stock Squelch window: the dispatcher then sends key code 0x21 | event<<8
+   to the screen (0x36c72); common/keys.c long0_eat drops it (called from long0_glue). */
 
 /* ---------------- D003: side keys as PTT, by VFO view ---------------------------------------------
    Radio Setting -> 5 Key Function -> 4 "Side Key PTT" On: in the 2-VFO view SK1 transmits on the second panel's VFO, in
@@ -1381,37 +1347,13 @@ void key_hook(u32 key, u32 ev){
 /* 0x367a6 in the side-key translator 0x36770 (raw = key event: [1] key 0x13 TK/0x14 SK1/0x15 SK2,
    [4] u32 event 1 down, 2 long press, 3 short release, 4 release after long; msg+0xc = code|event<<8).
    returns 0 = stock handling, 1 = swallow, 2 = msg filled */
-static u8 side_slot(u8 key){ return key==0x14? 1 : key==0x15? 2 : 0; }   /* panel slot = latch bit */
-/* would a side-key down start TX? (feature on, 2/3-VFO view, panel exists, not Emergency 4 / Weather Alert 8) */
-__attribute__((minsize)) static int side_would(u8 slot,u8 *r){
-  u8 n=VFOLIST[0]; if (n>3) n=3;
-  u8 rs= r? r[0xc] : 0;
-  return S->ptt_on && S->layout>=2 && slot<n && rs!=4 && rs!=8;
-}
-__attribute__((minsize)) u32 side_ptt(u8 *raw,u8 *msg){
-  st_init(); span_load();
-  u8 slot=side_slot(raw[1]); u32 ev=*(u32*)(raw+4);
-  if (!slot) return 0;
-  if (ev==1){
-    if (!side_would(slot,*(u8**)(msg+4))){ S->ptt_key&=(u8)~slot; return 0; }
-    S->ptt_key|=slot; S->ptt_vfo=VFOLIST[3+slot]&3; S->ptt_mine=1;
-    *(volatile u16*)(msg+0xc)=0x100|0xd; return 2;
-  }
-  if (!(S->ptt_key&slot)) return 0;
-  if (ev==2) return 1;                       /* held: stay in TX, no long-press function */
-  S->ptt_key&=(u8)~slot; S->ptt_mine=0;      /* D005: each held key is latched, so no stock function on its release */
-  *(volatile u16*)(msg+0xc)=(u16)((ev<<8)|0xd); return 2;
-}
-/* D006: key lock.  The lock check in the translator (0x367a0, gate result 0 = locked) and the key
-   dispatcher's skips (0x36906: Key Lock Mode 2 or Weather Alert -> translator not called) would drop
-   side-key events.  This says whether the event is side-key PTT anyway: a down that starts TX (side keys
-   transmit while locked, like the main PTT) or any event of a key held as PTT, so its release always
-   ends TX. */
-__attribute__((minsize)) u32 side_pass(u8 *raw,u8 *r){
-  st_init(); span_load();
-  u8 slot=side_slot(raw[1]); if (!slot) return 0;
-  return *(u32*)(raw+4)==1? side_would(slot,r) : (S->ptt_key&slot);
-}
+/* port side of common/keys.c: Side Key PTT on the HA1 (2/3-VFO view, VFOLIST panel order) */
+static int port_side_view(u8 slot){ u8 n=VFOLIST[0]; if (n>3) n=3; return S->layout>=2 && slot<n; }
+static u8 port_side_vfo(u8 slot){ return VFOLIST[3+slot]&3; }
+static void port_key_load(void){ span_load(); }
+#define PORT_PROGPTT 0xd
+#define PORT_DIGIT0_MSG 0x20
+#include "../../../common/keys.c"
 /* D025: TX on a VFO that is not the selected one.  The stock PTT handler was written for TX on the
    selected VFO: its set-up after TX uses buffers that belong to the selected VFO, and in frequency mode it
    even works on the selected VFO by id.  Per VFO v (6-byte stride): +0xa2 zone, +0xb0 position in the zone,
@@ -1495,11 +1437,7 @@ __attribute__((minsize)) u32 ptt_target(u32 code,u32 cur,u8 *r){
    it (TX, release) is stock.  A long-press event while waiting is dropped (PTT handlers ignore it while
    in TX anyway).  Timing uses the RTOS tick count; the queue wait is 10 ticks, so the delay is checked at
    least that often. */
-#define RTOS_TICKS (*(volatile u32*)0x1fff94a0)   /* xTickCount (vTaskSetTimeOutState 0x12b6a: struct 0x1fff9494 + 0xc) */
-static u32 pd_hz(void){   /* RTOS tick rate from SysTick: clock source bit 2 = core clock, else core / 8 */
-  u32 clk=SYSCLK; if (!((*(volatile u32*)0xE000E010)&4)) clk/=8;
-  u32 hz=clk/((SYST_LOAD&0xffffff)+1); return (hz<100 || hz>10000)? 1000 : hz;
-}
+/* RTOS_TICKS and pd_hz: see the tone port section above */
 __attribute__((minsize)) static int pd_is_ptt(u8 key,u8 *r){
   if (key==0x12) return 1;                                   /* main PTT */
   u8 slot=side_slot(key); if (!slot || !r) return 0;
