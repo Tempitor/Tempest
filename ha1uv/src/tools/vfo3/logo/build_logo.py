@@ -12,6 +12,10 @@ usage: build_logo.py IN.bin OUT.bin [REV]      e.g. build_logo.py ..._D009_water
 3) Image may now run to 0x7E000 (0x7E000-0x7FFFF is left alone)."""
 import sys, os, struct, hashlib, subprocess, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
+# LLVM 18 by path, as make_cave_clang.sh (docs/TOOLS.md): LLVM_BIN, else the usual install folders
+for _d in (os.environ.get('LLVM_BIN', ''), '/usr/lib/llvm-18/bin', '/opt/homebrew/opt/llvm@18/bin', '/usr/local/opt/llvm@18/bin'):
+    if _d and os.access(os.path.join(_d, 'clang'), os.X_OK):
+        os.environ['PATH'] = _d + os.pathsep + os.environ.get('PATH', ''); break
 sys.path.insert(0, os.path.dirname(HERE))
 from keystone import Ks, KS_ARCH_ARM, KS_MODE_THUMB
 src, out = sys.argv[1:3]

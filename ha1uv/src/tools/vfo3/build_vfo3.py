@@ -12,7 +12,7 @@ make_cave_clang.sh, whose scope.c gives the 3-VFO view a full S-meter at y69 and
    routines 0x1852c / 0x186d8 (both already fall through to their 3-panel ID tables for layout 3).
 3) Refresh message 0x408 in the main dialog callback (0x1482e) also only passed layouts 1/2 on: let 3 through.
 Version: V1.1.14.002D023 (revision REV below)."""
-import sys, hashlib
+import sys, hashlib, os
 from keystone import Ks, KS_ARCH_ARM, KS_MODE_THUMB
 src, out = sys.argv[1:3]
 d = bytearray(open(src,'rb').read())
@@ -145,21 +145,19 @@ patch(0x16ff4, bytes.fromhex('0220'), bytes.fromhex('0320'))   # movs r0,#2 -> #
 patch(0x16ffc, bytes.fromhex('491e'), asm('nop', 0x16ffc))      # subs r1,r1,#1 -> nop
 patch(0x17296, bytes.fromhex('5b1c'), asm('nop', 0x17296))      # adds r3,r3,#1 -> nop
 # version suffix QRP13 -> revision scheme Dnnn test builds, Pnnn production builds (D001 = 2026-11-24 baseline, was Q3V12)
-REV = 'P003'
+REV = os.environ.get('TEMPEST_REV', 'P003')   # build.sh passes TEMPEST_REV for test builds
 i = d.find(b'V%d.%d.%d.%03dQRP13\0'); assert i > 0 and len(REV) <= 5
 # D055: the FW Ver line shows the public release name exactly as on GitHub ("Tempest v1.1.0"); test builds show
 #     "Tempest Dnnn".  The slot held the sprintf format; with no % in it the stock version numbers are ignored.
 #     Set SEMVER for a production build (Pnnn); leave it empty for test builds.
-#     HA1UV: 0x15e88 is below 0x2bbe0, so the slot and its stock bytes are the same as on the HA1G.
-SEMVER = 'v1.1.0'
+SEMVER = os.environ.get('TEMPEST_SEMVER', 'v1.1.0' if REV == 'P003' else '')
 assert bool(SEMVER) == REV.startswith('P') and (not SEMVER or SEMVER.startswith('v'))
 FWVER = 'Tempest ' + (SEMVER or REV); assert len(FWVER) < 20
 d[i:i+20] = FWVER.encode().ljust(20, b'\0')
 # D054: Radio Information "Date:" shows the Tempest release date instead of the stock build date (stock prints
 #     2026-4-15 with sprintf(" %d-%d-%d", 2026, 4, 15) at 0x15d26).  The format string becomes the date itself
 #     (no % in it, so the numbers passed are ignored); 11 characters + NUL fill the 12-byte slot exactly.
-#     HA1UV: 0x15ebc is below 0x2bbe0, so the slot and its stock bytes are the same as on the HA1G.
-DATE = '2026-12-01'
+DATE = os.environ.get('TEMPEST_DATE', '2026-12-01')
 i = d.find(b' %d-%d-%d\0\0\0'); assert i == 0x15ebc - B and len(DATE) == 10
 d[i:i+12] = b' ' + DATE.encode() + b'\0'
 END = B + len(d)

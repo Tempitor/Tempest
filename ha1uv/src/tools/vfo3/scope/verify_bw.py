@@ -9,12 +9,16 @@ img=open(sys.argv[1],'rb').read(); B=0x4000
 SYM={k:int(v,16) for k,v in (l.split() for l in open(__file__.replace('verify_bw.py','scope_cave.sym')))}
 S=0x2001B000; STOP=0x7fff0; SP0=0x2001a000
 O=dict(rx=156,layout=138,txon=141,hdlg=148,hw_meter=12,hw_wf=208,rxslot=179,hlcol=203,wfnew=207,theme=219,
-       tn_kind=224,tn_rxt=226,tn_val=228,hw_tag=236,tn_slot=240,tag_slot=241,
+       tn_kind=224,tn_val=228,hw_tag=236,tn_slot=240,tag_slot=241,
        hw_bw=456,bw_slot=460,bw_sig=461,bw_kind=462,bw_chw=463,bw_n=464,bw_hold=465,wf_sig=467,bw_p64=468,bw_p6f=470,bw_dev=472)
 ok=True; OUT={}
 def check(n,c):
     global ok; ok&=bool(c); print(f'  {"OK  " if c else "FAIL"} {n}')
 mu=Uc(UC_ARCH_ARM,UC_MODE_THUMB); mu.mem_map(0,0x80000); mu.mem_write(B,img); mu.mem_map(0x1fff8000,0x38000)
+# D057 tone_tick (common/tone.c) reads the RTOS tick count and SysTick (1 ms ticks) and the radio's channel record
+mu.mem_map(0xE000E000,0x1000); mu.mem_write(0x1fff925c,struct.pack('<I',200000000))
+mu.mem_write(0xE000E010,struct.pack('<I',7)); mu.mem_write(0xE000E014,struct.pack('<I',199999))
+TRAD=0x20004100; mu.mem_write(TRAD+0x144,struct.pack('<I',0x20004400)); mu.mem_write(0x20004400,bytes(0x28))
 REG={}; W=[]
 def ret(uc,v=None):
     if v is not None: uc.reg_write(UC_ARM_REG_R0,v&0xffffffff)
@@ -159,7 +163,8 @@ setcfg(bw_detect=1)
 print('--- 6. waterfall page (W1): tags replace the span labels while receiving ---')
 setcfg(bw_diag=0); s32('hw_wf',0x7100); s8('wf_sig',0); s8('wfnew',0)
 REG.update({0x64:11500,0x51:0,0x68:round(1413*10000/4843),0x69:0x8000}); s8('rx',0); tick(1); s8('rx',1); tick(6)
-run(SYM['tone_tick'],(0,)); run(SYM['tone_tick'],(0,))
+for _t in (40,80):
+    mu.mem_write(0x1fff94a0,struct.pack('<I',5000+_t)); run(SYM['tone_tick'],(TRAD,0,1))
 WM.clear(); run(SYM['tag_update'])
 check('main-screen tags removed on the waterfall page',g32('hw_bw')==0 and g32('hw_tag')==0)
 check('info line marked for repaint (on the next redraw tick, not at once)',g8('wfnew')==1 and g8('wf_sig')!=0 and not any(w[0]=='inv' for w in WM))

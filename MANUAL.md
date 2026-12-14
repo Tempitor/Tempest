@@ -1,13 +1,14 @@
-# Tempest manual: Retevis / Ailunce HA1G and HA1UV
+# Tempest manual: Retevis / Ailunce HA1G, HA1UV and HA2
 
-Custom firmware for the Retevis / Ailunce **HA1G** and **HA1UV**, flashed straight from your browser.
-Both radios get the same features. Where they differ, this manual says so.
+Custom firmware for the Retevis / Ailunce **HA1G**, **HA1UV** and **HA2**, flashed straight from your browser.
+All three radios get the same features. Where they differ, this manual says so (the HA2 notes are in
+[HA2](#ha2)).
 
-**Open the flasher: https://tempitor.github.io/Tempest/flasher/** (works for both radios; it
+**Open the flasher: https://tempitor.github.io/Tempest/flasher/** (works for all three radios; it
 recognizes which stock file you chose)
 
 **Video: [HA1G Tempest firmware walkthrough](https://youtu.be/S8D3sTKIlws)** (waterfall, band scope, multi-VFO).
-The HA1UV looks and works the same.
+The HA1UV and HA2 look and work the same.
 
 This repository contains no proprietary firmware, you supply the firmware for your radio. The page
 checks that it is the exact stock file, adds the mod to it on your computer, checks the result,
@@ -15,12 +16,14 @@ and flashes it to your radio. Nothing is uploaded anywhere.
 
 ## Current releases
 
-| Radio | Release | Build | Radio Information shows |
-|---|---|---|---|
-| HA1G | Tempest HA1G v1.1.0 | P003 | FW Ver `Tempest v1.1.0` |
-| HA1UV | Tempest HA1UV v1.1.0 | P003U | FW Ver `Tempest v1.1.0` |
+| Radio | Release | Radio Information shows |
+|---|---|---|
+| HA1G | Tempest HA1G v1.2.0 | FW Ver `Tempest v1.2.0` |
+| HA1UV | Tempest HA1UV v1.2.0 | FW Ver `Tempest v1.2.0` |
+| HA2 | Tempest HA2 v1.2.0 | `Tempest v1.2.0` |
 
-On the HA1UV, the boot screen also shows `v1.1.0 (stock V1.01.14.002)`.
+The boot screen also shows the release: `v1.2.0 (stock V1.01.14.002)` on the HA1G and HA1UV,
+`v1.2.0 (V1.00.07.007)` on the HA2.
 Your channels and settings are kept, and CHIRP and the Retevis CPS still recognize the radio.
 
 ## What you need
@@ -28,34 +31,45 @@ Your channels and settings are kept, and CHIRP and the Retevis CPS still recogni
 - A Windows, Mac, Linux or ChromeOS computer with **Chrome or Edge** (or Chromium). Firefox,
   Safari and phones do not work, because they have no Web Serial.
 - The normal programming cable for your radio.
-- The stock firmware for your radio, version **V1.01.14.002** exactly. Newer or older versions do
+- The stock firmware for your radio, in exactly the version below. Newer or older versions do
   not work and are refused. Unzip it first.
 
 | Radio | Stock file | Download from |
 |---|---|---|
-| HA1G | `HA1G_V1.01.14.002_20260422.bin` | [Ailunce HA1G software page](https://www.ailunce.com/supports-ha1g-software) |
-| HA1UV | `HA1UV_V1.01.14.002_20260422.bin` | [Ailunce HA1UV software page](https://www.ailunce.com/Supports/HA1UV/Software) |
+| HA1G | `HA1G_V1.01.14.002_20260422.bin` (V1.01.14.002) | [Ailunce HA1G software page](https://www.ailunce.com/supports-ha1g-software) |
+| HA1UV | `HA1UV_V1.01.14.002_20260422.bin` (V1.01.14.002) | [Ailunce HA1UV software page](https://www.ailunce.com/Supports/HA1UV/Software) |
+| HA2 | `HA2_appV1.00.07.007_1111.bin` (V1.00.07.007) | [Ailunce HA2 software page](https://www.ailunce.com/Supports/HA2/Software) |
 
-Use the file for your own radio. The HA1G and HA1UV files are different.
+Use the file for your own radio. The files are all different.
 
 ## How to flash
 
 1. Back up your codeplug with CHIRP or the Retevis CPS.
 2. Open the flasher link above.
-3. Choose your radio's stock `.bin` (see the table above). You should see two green ticks:
-   stock file confirmed, and patched file matches the build (P003 on the HA1G, P003U on the HA1UV).
-4. Click **Select COM port** and choose the cable.
-5. Turn the radio off. Hold **PTT + SK1** while turning it on (update mode). This is the same on both radios.
-6. Click **Flash** and wait for "done" (about a minute).
-7. Check Menu → Radio Information.
+3. Choose your radio's stock `.bin` (see the table above). You should see the green ticks:
+   stock file confirmed, and the patched file with its name and sha256 (checked against the release).
+4. Under **Flash**, keep **Tempest v1.2.0 (newest)**.
+5. Click **Select COM port** and choose the cable.
+6. Turn the radio off. Hold **PTT + SK1** (HA1G, HA1UV) or **PTT + PF1** (HA2, the LED turns red) while
+   turning it on (update mode).
+7. Click **Flash Tempest v1.2.0** and wait for "done" (about a minute; the HA2 takes about two).
+8. Check Menu → Radio Information.
 
 If something fails, click **Save log**. The radio stays in update mode, so you can just flash again.
+The flasher also checks that the radio in update mode is of the kind your stock file is for (HA1G / HA1UV or
+HA2) and stops before writing if not.
+
+## Go back to the previous version
+
+If the new version gives you trouble, choose your stock file again and pick **Tempest v1.1.0 (previous
+version, to go back)** under **Flash** (HA1G and HA1UV). Then flash as above. The HA2's first release is
+v1.2.0, so it has no previous version; use **Return to stock** instead.
 
 ## Return to stock
 
 1. Open the flasher and choose the same stock `.bin` as above.
-2. Under **Flash**, pick **Stock V1.01.14.002 (your file as is, return to stock)**.
-3. Select the COM port, put the radio in update mode (**PTT + SK1** at power on), and click **Flash stock V1.01.14.002**.
+2. Under **Flash**, pick **Stock (your file as is, return to stock)**.
+3. Select the COM port, put the radio in update mode (as above), and click **Flash stock**.
 
 The flasher only re-flashes the verified stock file you chose, exactly as it is. The Retevis / Ailunce firmware update tool works too.
 
@@ -72,16 +86,20 @@ the battery voltage and a red **TX** badge.
 
 **Band scope.** A row of bars showing activity around your frequency. The middle bar is your channel.
 - A long press on `0`, or a key set to **Scope/Waterfall** in Key Function Select, cycles Bars → Waterfall → Off (Bars → Off in the dual and triple views).
-- `0` is also the stock squelch key, so a long press on `0` may also open the Squelch window. Press **Exit** to close it.
+- `0` is also the stock squelch key: a long press on `0` also opens the Squelch window, on the main screen in every view, as in stock. Press **Exit** to close it. With the keypad locked, a long press on `0` does nothing.
 - Set the width in Menu → Radio Setting → **15 Band Scope**: Off, ±90, ±112.5, ±180, ±225 or ±450 kHz. A tick marks the saved span, and the Step column shows the gap between bars (5 to 25 kHz).
 - It is off after a fresh install. Your on/off choice and width are remembered.
 - It only sweeps while your channel is quiet. It pauses while you receive, transmit, scan, use Monitor or listen to FM radio.
 
 **Waterfall.** A full-screen spectrum history of the band scope, with the newest sweep on top.
 - It is shown in the single-VFO view only.
-- A red marker follows the strongest signal. It holds for about 5 seconds on strong signals that stand well above the noise, and ignores momentary spikes.
+- **It's a radio first.** When a signal opens the squelch on the frequency you're tuned to, the waterfall (and the scope) stops so you can hear that signal, and starts sweeping again once your channel goes quiet. The channel you're tuned to always comes first.
+- **To watch one frequency on the waterfall,** tune your centre frequency off it, outside your receive bandwidth (for example 146.550 to watch 146.520). The radio then isn't receiving on that frequency, so the waterfall keeps sweeping, shows its activity, and the marker locks onto it when it's the strongest signal. To listen, move the marker to it and press **Menu**.
+- A red marker locks onto the strongest signal by itself. On a strong signal that stands well above the noise it stays put, and holds for about 6 seconds after the signal ends (about 7 on the HA2); it ignores momentary spikes. Like the scope, it only sees signals while your own squelch is closed.
+- **Tuning with the marker** (a VFO in frequency mode): turn the top knob (or press Up/Down) to move the marker by hand. It stays where you put it for about 5 seconds after your last step, then goes back to following the strongest signal. Press **Menu** to tune the VFO to the marker's frequency, whether you moved it there or it locked on by itself.
+- Light see-through bars in the live scope strip at the top of the waterfall: one on your tuned frequency (the centre), hidden while the frequency changes (scanning, seeking, tuning) and back about 1.5 seconds after it stops; and one on the red marker while you move it by hand (knob or Up/Down), gone about 5 seconds after your last step. The waterfall history below has no line.
 - One thin info line shows your tuned frequency on the left and the marker frequency on the right. While you receive, the tone tag sits between them.
-- With a VFO in frequency mode, the top knob moves the marker and **Menu** tunes the VFO to it. In the single-VFO view you can also type a frequency and press **Menu**.
+- In the single-VFO view you can also type a frequency and press **Menu**.
 
 **Tone tag.** While you receive, the receiving VFO shows the CTCSS or DCS tone it hears, for example
 `CTC 141.3` or `DCS 023N`. The tag is green when the tone matches the channel's RX tone and yellow when
@@ -94,7 +112,8 @@ The whole screen follows the theme, including the menus. It is saved across powe
 
 **Display.** Frequencies show 4 decimal places. The S-meter is at the top in every view, and the VFO cards
 sit below it and grow to fill the screen while the scope is off. Screens have no left and right borders.
-A Tempest logo replaces the boot picture.
+A Tempest logo replaces the factory boot picture (on the HA2 a picture you upload with the CPS is still shown; see
+[HA2](#ha2)).
 
 **Soft Key Bar.** Menu → Radio Setting → Key Function → **6 Soft Key Bar**: Show (default) or Hide.
 Hide removes the Menu/Exit bar at the bottom of every screen and gives the space to what is above it.
@@ -113,6 +132,7 @@ The keys work the same.
 - A side key used as PTT transmits as soon as you press it, without changing the selected VFO, in channel and frequency mode.
 - It also works with the screen dark: the first press transmits and turns the screen on.
 - Releasing a side key always ends TX. With the keypad locked, side keys still transmit, like the main PTT.
+- Side keys never transmit from a menu or a Tempest settings page, only from the main screen.
 
 **PTT Delay.** Menu → Radio Setting → Key Function → **5 PTT Delay**: Off (default), 100 to 500 ms.
 A PTT press shorter than the delay does not transmit, so a brushed key stays quiet. It applies to the
@@ -120,8 +140,12 @@ main PTT and to side keys used as PTT.
 
 ## Fixes
 
-- **Monitor** now opens the squelch on every channel, including tone and reverse channels.
-- **Talk Around / Freq Reversal** now shows the correct frequency on screen. Stock showed them swapped.
+- **No false DCS tag** (all radios): a carrier without a tone no longer shows a random DCS code; a DCS code is shown
+  once it has been read the same way for about 0.3 seconds.
+- **Monitor** (HA1G, HA1UV) now opens the squelch on every channel, including tone and reverse channels.
+- **Talk Around / Freq Reversal** (HA1G, HA1UV) now shows the correct frequency on screen. Stock showed them swapped.
+
+The HA2 fixes are listed under [HA2](#ha2).
 
 ## Keys
 
@@ -138,15 +162,42 @@ main PTT and to side keys used as PTT.
 
 ## Things to know
 
-- **Boot picture:** uploading one with the CPS does nothing on this firmware (the CPS reports success). The radio shows the Tempest logo instead.
+- **Boot picture (HA1G, HA1UV):** uploading one with the CPS does nothing on this firmware (the CPS reports success). The radio shows the Tempest logo instead. On the HA2 a picture uploaded with the CPS is shown as on stock (see [HA2](#ha2)).
 - **CHIRP and the Scope/Waterfall key:** CHIRP doesn't know this key function and may reset that key to OFF when you upload settings. Set the key again on the radio afterwards.
 - With Power Save on, scope bars can read low or jumpy.
+
+## HA2
+
+The HA2 gets the same features. What differs:
+- **Update mode:** radio off, hold **PTT + PF1**, turn it on; the LED turns red. A flash takes about two minutes.
+- **Menus:** the Tempest settings sit where the HA2's own menus put them: Band Scope and Theme in Radio Setting,
+  Side Key PTT and PTT Delay in Radio Setting → SideKey Setting. Menu numbers differ from the HA1G.
+- **Side keys:** the HA2's side key sends the stock Prog PTT; with Side Key PTT on it keys the other VFO as above.
+- **PTT Delay** also covers the main PTT with Side Key PTT off. Bluetooth PTT accessories keep working with PTT Delay on.
+- **Battery Display = Voltage** shows the voltage (for example `7.6V`) inside the battery box in the status bar;
+  **Battery Display = Icon** shows the battery symbol as on stock, without the box.
+- **Main screen:** in the single and dual views the indicators (talk around, reverse, CTC/DCS, offset, VOX, power,
+  W/N, channel) sit at the same places as on the HA1G / HA1UV, with CTC/DCS on the top row; the zone name is shown
+  in a small font and the channel label reads `CH-29`. The HA2 keeps its own fonts for names and frequencies.
+- **Triple view:** the cards are laid out as on the HA1G / HA1UV, in a rounded small font of their own (also used for
+  the tone tag, the meter labels and the battery voltage).
+- **Boot screen:** the Tempest logo replaces the factory picture; a boot picture you upload with the CPS is shown as
+  on stock.
+- **Radio Information** shows `Tempest v1.2.0`; the boot screen `v1.2.0 (V1.00.07.007)`.
+- **Return to stock** works the same; the stock file is `HA2_appV1.00.07.007_1111.bin`.
+
+HA2 fixes:
+- **Shorter squelch tail:** with Tail Elimination on, the receiver no longer waits for a tail code after the signal
+  ends, so the squelch closes quickly instead of playing a burst of noise.
+- **TX tone tag with reverse:** with reverse on, the transmitting card's tag shows the tone the radio actually sends
+  (the channel's RX tone).
 
 ## Source code
 
 The source for each radio, with a script that rebuilds the release from your stock file, is in
-[ha1g/src](https://github.com/Tempitor/Tempest/tree/main/ha1g/src) (HA1G) and
-[ha1uv/src](https://github.com/Tempitor/Tempest/tree/main/ha1uv/src) (HA1UV).
+[ha1g/src](https://github.com/Tempitor/Tempest/tree/main/ha1g/src) (HA1G),
+[ha1uv/src](https://github.com/Tempitor/Tempest/tree/main/ha1uv/src) (HA1UV) and
+[ha2/src](https://github.com/Tempitor/Tempest/tree/main/ha2/src) (HA2).
 
 ## Use at your own risk
 

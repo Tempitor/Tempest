@@ -22,7 +22,7 @@ at https://github.com/Tempitor/Tempest or contact the author through GitHub.
 Third-party material
 
 This repository contains no manufacturer firmware. Users supply the stock
-firmware file themselves, downloaded from the manufacturer. Retevis, Ailunce
-and HA1G are names of their respective owners and are used here only to say
+firmware file themselves, downloaded from the manufacturer. Retevis, Ailunce,
+HA1G, HA1UV and HA2 are names of their respective owners and are used here only to say
 which radio the mods are for. Tempest is not affiliated with or endorsed by
 any radio manufacturer.

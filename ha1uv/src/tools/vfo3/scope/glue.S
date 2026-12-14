@@ -317,6 +317,23 @@ ptt_exit_glue:
 
 @ ---- D034: '#' display cycle 0x16c28 (r0 = ctx, r1 = arg) is ignored while the waterfall is shown ----
 @ entered from 0x16c28 (b.w), replacing push {r2-r6,lr}; mov r4,r0
+@ D056: number-key dispatcher 0x368e8, at 0x36c72 (bl): r0 = key code | event<<8 for the screen, r4 = message.
+@ Replaces "strh r0, [r4, #0xc]; movs r7, #1"; r7 = 0 makes the dispatcher send nothing (long press 0 used by
+@ the scope no longer opens the stock Squelch window).
+  .global long0_glue
+  .thumb_func
+long0_glue:
+  strh r0, [r4, #0xc]
+  movs r7, #1
+  push {r0, r1, r2, r3, ip, lr}
+  bl long0_eat
+  cmp r0, #0
+  pop {r0, r1, r2, r3, ip, lr}
+  beq 1f
+  movs r7, #0
+1:
+  bx lr
+
   .global hash_glue
   .thumb_func
 hash_glue:

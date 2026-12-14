@@ -28,7 +28,8 @@ v3=[(s,n) for s,n in sites if any(s<=e<s+n for e in VFO3) or T3<=s<T3E or s>=CAV
 if v3: print('   3-VFO build sites (checked by tools/vfo3):',[hex(s) for s,n in v3])
 code_sites=[(s,n) for s,n in sites if not (T2<=s<T2E) and (s,n) not in v3]
 NEW9=(0x14860,0x1930e,0x192fe,0x15920,0x15944,0x159ea,0x159fa,0x15a84,0x15aa2,0x1d31c,0x1d3d0,0x1d55c,0x368d0,0x367a6,0x383de,0x1c518,0x1c53c,0x1c5e0,0x1c5f0,0x1c678,0x1c696,0x1c6c6,0x1c6ce,0x367a4,0x36906,0x1b572,0x1b59e,0x14fe2,0x45c50,0x364c8,0x38492,0x384a8,0x16c28)   # D034 # display cycle hook, D003, D006 key-lock sites, D008 3-VFO create, D020 palette, D024 Mmi queue receive (PTT Delay), D025 PTT handler exit
-NEW9+=(0x184ae,0x1889f,0x1899a,0x18ac8,0x18b88,0x18c8a,0x19108,0x1ab32,0x1abf3,0x15190,0x2baba,0x2bade,0x2bb34,0x38074,0x105d4,0x16ff4,0x16ffc,0x17296,0x16e10,0x40c80,0x5a49c,0x15ebd)   # D054 Radio Information date, D047 1-VFO card y16, D044 dialog hook, P003 VFO names, D040 V3 list row, D029 2-VFO always A/B (build_vfo3), D018/D019 4-decimal freq (build_vfo3), D010+ logo (build_logo)
+NEW9+=(0x4e1c6,0x4e1e6)   # D059 24-bit icon Index2Color literals (themes)
+NEW9+=(0x36c72,0x184ae,0x1889f,0x1899a,0x18ac8,0x18b88,0x18c8a,0x19108,0x1ab32,0x1abf3,0x15190,0x2baba,0x2bade,0x2bb34,0x38074,0x105d4,0x16ff4,0x16ffc,0x17296,0x16e10,0x40c80,0x5a49c,0x15ebd)   # D056 long-0 drop (build_scope), D054 Radio Information date, D047 1-VFO card y16, D044 dialog hook, P003 VFO names, D040 V3 list row, D029 2-VFO always A/B (build_vfo3), D018/D019 4-decimal freq (build_vfo3), D010+ logo (build_logo)
 OLD=(0x101e6,0xad52,0xb3f8,0x14aec,0x38840,0x38a4c,0x3b862,0xfdb8,0x1001e,0xfc88,0x39ab8,0x15e8d)
 print('   code sites:',[hex(s) for s,n in code_sites])
 check('only the 11 scope patch sites + version string + the 13 build-9 sites (green panel, Radio Setting item 15, Key Function Select, side key) + D003 PTT + Key Function item 4 + D006 key-lock + D008 3-VFO create sites changed outside the two-VFO dialog template',
@@ -68,10 +69,13 @@ def ret(uc,v=None):
     if v is not None: uc.reg_write(UC_ARM_REG_R0,v&0xffffffff)
     uc.reg_write(UC_ARM_REG_PC,uc.reg_read(UC_ARM_REG_LR))
 def h_bkw(uc,a,s,u): log.append(('w',r('R0'),r('R1'))); ret(uc)
+import re
+BAND={k:int(v) for k,v in re.findall(r'-DRSSI_(VHF|UHF)_DB=(-?\d+)',os.environ.get('SCOPE_CFLAGS',''))}   # scope.c band terms, as build.sh compiled them
+def band_db(f): return BAND.get('UHF' if f>=400_000_000 else 'VHF',0)
 def h_bkr(uc,a,s,u):
     reg=r('R0'); v=0
     if reg==0x67:
-        d=signal.get(cur['f'],-125); v=(d+160+25)*2   # stock conversion: raw/2-160-25 (bandwidth field 0)
+        d=signal.get(cur['f'],-125); v=(d+160+25-band_db(cur['f']))*2   # stock conversion: raw/2-160-25 (bandwidth field 0) + band term
     log.append(('r',reg,cyc[0])); ret(uc,v)
 def h_sf(uc,a,s,u): cur['f']=r('R0'); log.append(('f',r('R0'),sysval[0])); ret(uc)
 gui=[]
@@ -400,7 +404,12 @@ check('2-VFO view: receiving on non-selected B shows B on the meter (RXB, S9+23)
 mu.mem_write(RX,bytes(0x10)); call(SYM['hf_hook'],HOME); radio()
 for i in range(10): tick()
 print('--- 7c. scope on/off toggle (long press of key 0) ---')
+MAIN_ON=[True]   # D056: key_hook acts on the main screen only (stock main dialog handle at DLG+4 == S->hdlg)
 def key(k,ev):
+    _h0=rd(DLG+4,4); mu.mem_write(DLG+4, struct.pack('<I',0x650) if MAIN_ON[0] else bytes(4))
+    try: return _key(k,ev)
+    finally: mu.mem_write(DLG+4,_h0)
+def _key(k,ev):
     mu.reg_write(UC_ARM_REG_R0,0xc0); mu.reg_write(UC_ARM_REG_R1,k); mu.reg_write(UC_ARM_REG_R2,ev)
     mu.reg_write(UC_ARM_REG_SP,SP0); mu.reg_write(UC_ARM_REG_LR,0x11111|1)
     mu.emu_start(SYM['key_glue']|1,0x3b866,count=100000)
@@ -413,6 +422,22 @@ check('scope on at power-on (saved state bit 7 = 1 read when the main screen ope
 check('no EEPROM write until the toggle is used',not ee)
 kr=key(1,3); check('short press of 0: no toggle; stock handler entered with its registers intact',off()==0 and kr['pc']==0x3b866 and kr['r6']==0xc0 and kr['r1']==1 and kr['r2']==3 and kr['sp']==SP0-24)
 key(2,2); check('long press of another key: no toggle',off()==0)
+print('--- 7d. D056/D061: long press 0 only on the main screen, not while locked; its stock message goes to stock ---')
+SETP=struct.unpack('<I',rd(RADIO+0x28,4))[0]
+def eat(code): call(SYM['long0_eat'],code); return mu.reg_read(UC_ARM_REG_R0)
+o0=off()
+MAIN_ON[0]=False; key(1,1); key(1,2); check('D056: long press 0 with the main dialog closed (menu): no toggle, nothing dropped',off()==o0 and eat(0x221)==0); key(1,4); MAIN_ON[0]=True
+if SETP:
+    s21=rd(SETP+0x21,1); mu.mem_write(SETP+0x21,bytes([s21[0]|1]))
+    key(1,1); key(1,2); check('D056: long press 0 with the keypad locked: no toggle',off()==o0 and eat(0x221)==0); key(1,4)
+    mu.mem_write(SETP+0x21,s21)
+else: check('D056: settings pointer present in the emulated radio',False)
+key(1,1); key(1,2); t1=off()
+check('D061: long press 0 on the main screen toggles, and its stock long and release messages go to stock (Squelch page, as before D056)',t1!=o0 and eat(0x221)==0 and eat(0x421)==0)
+check('D056: the next short press of 0 goes to stock',(key(1,1),eat(0x121))[1]==0 and eat(0x321)==0)
+key(1,1); key(1,2); eat(0x221); eat(0x421)
+check('D056: second long press restores the scope state',off()==o0)
+check('D056: other keys never dropped',eat(0x222)==0 and eat(0x20d)==0)
 print('--- 7e. D009 waterfall: long press 0 cycles Bars -> Waterfall -> Off ---')
 wfb=lambda: rd(S+206,1)[0]
 HDLG=struct.unpack('<I',rd(S+148,4))[0]
@@ -446,6 +471,60 @@ check('each finished sweep adds one history row',rows>=2)
 row=rd(WF+h1*NM,NM)
 print('   newest row (levels):',list(row[:37]))
 check('D022 row levels relative to the sweep average (-123 dBm): -80 at +4 bars = 7 (max), -100 at -10 bars = 23 dB up = 7, noise = 0',row[18+4]==7 and row[18-10]==7 and row[0]==0 and row[30]==0)
+# D063 (core wfmark.c): centre bar and hand bar in the scope strip (rows 10..25), never in the history (rows 26..95).
+# Each is its column (4 px: 3 px bar + 1 px gap) seen through grey glass: every pixel mixed 104/255 toward 0xA0.
+# Centre: column 18 (x78..81), hidden for 1.5 s after a recentre. Hand: the marker's column, only while the marker
+# is held by hand (mkhold 2) and at most 5 s after the move. st_t: mk +216, mkhold +217, mk_until +528, seek_t +532,
+# tmk +536; now_ms() = xTickCount 0x1fff94a0 (1 kHz).
+RTKA=0x1fff94a0
+def wfpaint():
+    mu.mem_write(msg,struct.pack('<iIII',0x0f,HWF,0,0)); gui.clear(); call(cbw,msg); c=0; out=[]
+    for g in gui:
+        if g[0]=='color': c=g[1][0]
+        if g[0]=='fill': out.append(list(g[1])+[c])
+    return out
+def glc(c): return 0xFF000000|sum((((c>>s)&255)+int((0xA0-((c>>s)&255))*104/255))<<s for s in (0,8,16))
+PAL0=[0xFF000028,0xFF001E8C,0xFF005ADC,0xFF00BEE6,0xFF78E678,0xFFFAE600,0xFFFF8C00,0xFFFF1E00]
+GLASS={glc(c) for c in (0xFFE8E8E8,0xFF1E3C8C,0xFF00B2ED,0xFFFFFFFF)}
+def pix(out,x0,x1,y0,y1):     # last colour painted on each pixel of the box (later fills cover earlier ones)
+    p={}
+    for f in out:
+        for x in range(max(f[0],x0),min(f[2],x1)+1):
+            for y in range(max(f[1],y0),min(f[3],y1)+1): p[(x,y)]=f[4]
+    return p
+def glassed(out,x):           # the strip column x..x+3, rows 10..25, all glass (the red triangle over it aside)
+    p=pix(out,x,x+3,10,25); return len(p)==64 and all(c in GLASS or c==0xFFE00000 for c in p.values())
+def clear_col(out,x):         # the same column with no glass at all
+    p=pix(out,x,x+3,10,25); return len(p)==64 and not [c for c in p.values() if c in GLASS]
+def hist_plain(out):          # history rows 26..95: only palette colours, and every pixel of the centre column painted
+    p=pix(out,78,81,26,95); return len(p)==280 and all(c in PAL0 for c in p.values()) and not [f for f in out if f[3]>=26 and f[4] in GLASS]
+def msk():   # ms per RTOS tick, as now_ms() works it out from SysTick (as ms_tick below)
+    clk=200_000_000 if struct.unpack('<I',rd(0xE000E010,4))[0]&4 else 25_000_000
+    hz=clk//((struct.unpack('<I',rd(0xE000E014,4))[0]&0xffffff)+1); hz=1000 if hz<100 or hz>10000 else hz
+    return 1000//min(hz,1000)
+now0=struct.unpack('<I',rd(RTKA,4))[0]; mk0=rd(S+216,2); T=(now0+100000)*msk()   # now_ms() in the states below
+def wfstate(seek_ago,mk=None,hold=0,until_in=0):
+    mu.mem_write(RTKA,struct.pack('<I',T//msk())); mu.mem_write(S+532,struct.pack('<I',(T-seek_ago)&0xFFFFFFFF))
+    if mk is not None: mu.mem_write(S+216,bytes([mk,hold]))
+    mu.mem_write(S+528,struct.pack('<I',(T+until_in)&0xFFFFFFFF))
+XM=6+25*4                     # hand-moved marker on column 25: x106..109
+mu.mem_write(S+216,bytes([25,0]))
+wfstate(100000,25,0); out=wfpaint()
+check('D063 idle (marker seeks, no recentre for 100 s): centre bar in the scope strip (x78..81, rows 10..25, glass), tmk 1',glassed(out,78) and rd(S+536,1)[0]==1)
+check('D063 idle: no hand bar on the marker column (x106..109)',clear_col(out,XM))
+check('D063: the history (rows 26..95) is plain: no glass, the centre column drawn by the history like any other',hist_plain(out))
+wfstate(100000,25,2,5000-300); out=wfpaint()            # knob step 0.3 s ago (hold until +4.7 s)
+check('D063 knob moving (hand hold, last step 0.3 s ago): hand bar on the marker column too, tmk 3',glassed(out,XM) and glassed(out,78) and rd(S+536,1)[0]==3)
+check('D063 knob moving: the history stays plain',hist_plain(out))
+wfstate(100000,25,1,7000); out=wfpaint()                # peak lock: the marker seeks / holds a peak by itself
+check('D063 marker on a peak lock (not by hand): no hand bar, centre bar stays, tmk 1',clear_col(out,XM) and glassed(out,78) and rd(S+536,1)[0]==1)
+wfstate(100000,25,2,-1); out=wfpaint()                  # hand hold timed out (5 s after the last step)
+check('D063 after the hand hold (5 s after the last step): hand bar gone, tmk 1',clear_col(out,XM) and glassed(out,78) and rd(S+536,1)[0]==1)
+wfstate(400,25,2,4000); out=wfpaint()                   # seeking: recentred 0.4 s ago, even with a hand hold
+check('D063 seeking (recentre 0.4 s ago): no centre bar, no hand bar, tmk 0',clear_col(out,78) and clear_col(out,XM) and rd(S+536,1)[0]==0)
+wfstate(1500,25,0); out=wfpaint()
+check('D063: centre bar back 1.5 s after the last recentre',glassed(out,78) and rd(S+536,1)[0]==1)
+mu.mem_write(S+216,mk0); mu.mem_write(RTKA,struct.pack('<I',now0))
 sv_sig=dict(signal); signal.clear(); signal[HOME+4*6250]=-118
 for f0 in range(-18,19):
     if f0!=4: signal[HOME+f0*6250]=-130
@@ -474,10 +553,24 @@ mu.mem_write(S+224,bytes([2,0,0,0])+struct.pack('<H',0o23)); f,t,ins=paint(cbw,H
 check('D034: DCS tag reads "DCS 023N" in the middle',[x[1] for x in t if x[0]==b'DCS 023N']==[(53,1,106,9)])
 mu.mem_write(S+224,_sv); mu.mem_write(S+156,b'\0')
 print('   (paint also logs the meter strip, so its 0..15 fill and texts are in this list)')
-mu.mem_write(S+216,bytes([10,75])); [tick(i%2==0) for i in range(30)]
-check('D010: manual marker (held) stays put while new rows arrive',rd(S+216,2)==bytes([10,75-15]))
-mu.mem_write(S+217,bytes([2])); mu.mem_write(S+218,bytes([0xff])); [tick(i%2==0) for i in range(40)]
-check('D015: after the hold runs out the marker re-picks the strongest bar (+4); it stands well above the noise and persists, so it dwells again (mkhold>0)',rd(S+216,1)==bytes([22]) and 0<rd(S+217,1)[0]<=75)
+# D060: the hold is timed in ms from the RTOS tick count (0x1fff94a0), mk_until at S+528; radio ticks alone never end it
+MKU=S+528; RTK=0x1fff94a0
+def ms_tick():   # ms per RTOS tick, as now_ms() works it out from SysTick
+    clk=200_000_000 if struct.unpack('<I',rd(0xE000E010,4))[0]&4 else 25_000_000
+    hz=clk//((struct.unpack('<I',rd(0xE000E014,4))[0]&0xffffff)+1); hz=1000 if hz<100 or hz>10000 else hz
+    return 1000//min(hz,1000)
+def now(): return struct.unpack('<I',rd(RTK,4))[0]*ms_tick()
+def adv(ms): mu.mem_write(RTK,struct.pack('<I',struct.unpack('<I',rd(RTK,4))[0]+ms//ms_tick()))
+mu.mem_write(S+216,bytes([10,2])); mu.mem_write(MKU,struct.pack('<I',now()+5000)); [tick(i%2==0) for i in range(300)]
+check('D060: manual marker (held) stays put while new rows arrive; 300 radio ticks with no RTOS time passing do not end the hold (battery save cannot stretch or shorten it)',rd(S+216,2)==bytes([10,2]))
+adv(4900); [tick(i%2==0) for i in range(4)]
+check('D060: 4.9 s later still held',rd(S+216,2)==bytes([10,2]))
+adv(200); mu.mem_write(S+218,bytes([0xff])); [tick(i%2==0) for i in range(40)]
+check('D015/D060: after 5 s the hold ends; the marker re-picks the strongest bar (+4); it stands well above the noise and persists, so it locks again (mkhold 1, D061: until ~7.5 s from now)',
+      rd(S+216,2)==bytes([22,1]) and 5000<struct.unpack('<I',rd(MKU,4))[0]-now()<=7500)
+adv(3000); [tick(i%2==0) for i in range(40)]
+check('D060: the locked peak is still there 3 s later: the lock is renewed by each sweep (D061: 7.5 s from the last sweep, not from the lock)',
+      rd(S+216,2)==bytes([22,1]) and struct.unpack('<I',rd(MKU,4))[0]-now()>4000)
 f,t,ins=paint(cbw,HWF,160,96); labs=[x[0] for x in t]
 tri=[x for x in f if 10<=x[1]<=12 and x[1]==x[3] and x[2]-x[0]<=4]
 check('D010: red marker triangle (3 rows, 5/3/1 px) over the marker bar',len(tri)>=3 and any(x[0]<=6+22*4+1<=x[2] for x in tri))
@@ -690,6 +783,25 @@ if os.environ.get('WFDUMP'):
     mu.mem_write(msg,struct.pack('<iIII',0x0f,st()['hm'],0,0)); gui.clear(); call(cbw,msg)
     mc=[(n,[a[0].decode(),list(a[1]),a[2]] if n=='text' else a) for n,a in gui if n in ('color','fill','text')]
     out={'wf':wfc,'meter':mc}
+    # D061: the waterfall page in each theme with the "tuned here" line, colours as the radio shows them (th_map)
+    tk0=rd(RTKA,4); mu.mem_write(RTKA,struct.pack('<I',100000)); mu.mem_write(S+532,b'\0\0\0\0')
+    def fin(c):
+        a=c>>24
+        if a==0xFD: return c|0xFF000000
+        call(SYM['th_map'],c,1 if a==0xFE else 0); return mu.reg_read(UC_ARM_REG_R0)&0xFFFFFFFF
+    # D063: and each marker-bar state: idle (marker seeks), knob moving (hand hold, step 0.3 s ago), seeking (recentre
+    # 0.4 s ago), after the hand hold (5 s after the last step). Marker on column 25 (x106..109).
+    T=100000*ms_tick()                                    # now_ms() with xTickCount 100000
+    for st_,seek_ago,hold,until_in in (('idle',100000,0,0),('knob',100000,2,4700),('seek',400,2,4600),('after',100000,2,-1)):
+        mu.mem_write(S+532,struct.pack('<I',(T-seek_ago)&0xFFFFFFFF)); mu.mem_write(S+216,bytes([25,hold]))
+        mu.mem_write(S+528,struct.pack('<I',(T+until_in)&0xFFFFFFFF))
+        for th in (0,1,2):
+            mu.mem_write(S+219,bytes([th])); mu.mem_write(msg,struct.pack('<iIII',0x0f,0x777,0,0)); gui.clear(); call(cbw,msg)
+            gl=[(n,list(a)) if n!='text' else (n,[a[0].decode(),list(a[1]),a[2]]) for n,a in gui if n in ('color','fill','text')]
+            out['wf_%s_theme%d'%(st_,th)]=[(n,[fin(a[0])] if n=='color' else a) for n,a in gl]
+            if st_=='idle': out['wf_theme%d'%th]=out['wf_idle_theme%d'%th]
+    mu.mem_write(S+532,b'\0\0\0\0'); mu.mem_write(S+216,bytes([9,0]))
+    mu.mem_write(S+219,b'\0'); mu.mem_write(RTKA,tk0)
     # D031: same page while receiving: tone + W/N tags replace the span labels (calibration build shows raw peaks)
     mu.mem_write(S+156,b'\1'); mu.mem_write(S+224,b'\1'); mu.mem_write(S+228,struct.pack('<H',1413))
     mu.mem_write(S+462,bytes([2,1])); mu.mem_write(S+468,struct.pack('<HHH',11500,41,46))  # diag shows 1150/41
