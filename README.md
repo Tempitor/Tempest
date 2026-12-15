@@ -16,15 +16,16 @@ from the manufacturer**. This repository contains no manufacturer firmware.
 |---|---|---|---|---|
 | Retevis / Ailunce HA1G | HA1G v1.2.0 | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | [Watch on YouTube](https://youtu.be/S8D3sTKIlws) |
 | Retevis / Ailunce HA1UV | HA1UV v1.2.0 | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md) | [Watch on YouTube](https://youtu.be/i2Z6U9sdKzE) |
-| Retevis / Ailunce HA2 | HA2 v1.2.0 | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md#ha2) | |
+| Retevis / Ailunce HA2 | HA2 v1.2.1 | [Open the flasher](https://tempitor.github.io/Tempest/flasher/) | [Manual](https://github.com/Tempitor/Tempest/blob/main/MANUAL.md#ha2) | |
 
 You need Chrome or Edge on a computer (Web Serial) and the radio's programming cable.
 
 **Versions.** Each radio has its own release line, tagged like `ha1g-v1.0.0`: the major number
 changes with a new stock base firmware or a breaking change, the minor number with new features,
 and the patch number with fixes only. The radio's Radio Information screen shows the release
-(for example `Tempest v1.2.0`), the same version as the release you flashed. From v1.2.0 the
-three radios share one version number. The flasher can also put the previous release back.
+(for example `Tempest v1.2.0`), the same version as the release you flashed. Each radio's version
+moves on its own: a fix for one radio raises only that radio's version (HA2 v1.2.1 while the HA1G
+and HA1UV stay on v1.2.0). The flasher can also put the previous release back.
 
 ## Features (HA1G, HA1UV and HA2)
 
