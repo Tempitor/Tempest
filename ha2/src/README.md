@@ -1,6 +1,6 @@
 # Tempest HA2 source code
 
-This folder is the complete source of **Tempest HA2 v1.2.0**: the add-on code that runs on the
+This folder is the complete source of **Tempest HA2 v1.2.1**: the add-on code that runs on the
 radio, and the scripts that hook it into the stock firmware. It builds the exact file the
 [web flasher](https://tempitor.github.io/Tempest/flasher/) produces, byte for byte.
 
@@ -22,12 +22,12 @@ Then:
 
 ```sh
 cd ha2/src
-./build.sh /path/to/HA2_appV1.00.07.007_1111.bin          # writes out/HA2_appV1.00.07.007_Tempest-v1.2.0.bin
+./build.sh /path/to/HA2_appV1.00.07.007_1111.bin          # writes out/HA2_appV1.00.07.007_Tempest-v1.2.1.bin
 ./build.sh /path/to/HA2_appV1.00.07.007_1111.bin out --test   # also runs the emulator checks
 ```
 
 The script compiles the add-on, patches your stock file and stops unless the result has the released sha256
-`cbedfdf2576da97b5d9f35f7ff4fdbc0c038c3d810869713568a210043e4aac1`. With `--test` it also runs `tools/verify_ha2.py`, which executes the patched code in the Unicorn
+`bccc14b7fcc68cc8932f91eea74aa430c0aa947e31658d7c03babfa4d9ca71a9`. With `--test` it also runs `tools/verify_ha2.py`, which executes the patched code in the Unicorn
 CPU emulator.
 
 The built `.bin` contains Retevis firmware, so keep it to yourself; share the source or a patch instead. To flash
@@ -41,7 +41,7 @@ hold PTT + PF1, power on: the LED turns red).
 | `addon/tempest.c`, `addon/meter.c`, `link.ld`, `make_addon.sh` | The add-on: S-meter, band scope, waterfall, 3-VFO screens, tone tag, Side Key PTT, PTT Delay, Band Scope, Theme and Soft Key Bar pages, themes, boot logo. Placed after the end of the stock image |
 | `common/` | Code shared with Tempest HA1G and HA1UV (sweep, waterfall marker, themes, drawing, tone decode, keys), included by `tempest.c` |
 | `ha2_stock.h` | The stock firmware's functions and RAM the add-on calls (addresses only) |
-| `tools/build_ha2.py` (with `build_m01.py`, `build_m04.py`) | Appends the compiled add-on and points the stock code at it; version text `Tempest v1.2.0` |
+| `tools/build_ha2.py` (with `build_m01.py`, `build_m04.py`) | Appends the compiled add-on and points the stock code at it; version text `Tempest v1.2.1` |
 | `tools/gen_logo.py` | The boot logo tables (`addon/logo_data.h`) |
 | `tools/verify_ha2.py` | Emulator checks |
 | `tools/ha2_patch.py` | Makes the patch file the web flasher uses (only the bytes Tempest changes or adds), and applies one |
