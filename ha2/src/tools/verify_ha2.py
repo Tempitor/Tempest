@@ -815,7 +815,10 @@ TREC = 0x20016000
 mu.mem_write(TREC, bytes(0x40)); mu.mem_write(RP + 0x1B6, struct.pack("<I", TREC))
 mu.mem_write(RP + 0x14, struct.pack("<H", 2600)); mu.mem_write(0x200029FB, b"XXXX\0\0")
 for lvl, w in ((0, 30), (1, 60), (2, 90), (3, 120)):
-    setctx(1); mu.mem_write(CHAN + 0x1D, bytes([lvl << 6])); mu.mem_write(TREC + 0x1D, b"\0"); tick(); fills, texts = strip()
+    # power = +0x0f bits 3-2 (bandwidth bits 1-0 and the high bits set around it); +0x1d (txPermit, what HA2 builds up
+    # to v1.2.0 wrongly read) set to the opposite level, and the RP record to Low, so a wrong byte or record fails
+    setctx(1); mu.mem_write(CHAN + 0x0F, bytes([0xF3 | lvl << 2])); mu.mem_write(CHAN + 0x1D, bytes([(3 - lvl) << 6]))
+    mu.mem_write(TREC + 0x0F, b"\0"); tick(); fills, texts = strip()
     red = [f for f in fills if f[4] == 0xFFE02020 and f[1] == 1]
     check("TX, power level %d: red bar %d px, labels %s, battery %s, TX badge" % (lvl, w, texts[:4], texts[4] if len(texts) > 4 else None),
           red and red[0][2] - red[0][0] + 1 == w and texts[:4] == ["L", "M", "H", "UH"] and texts[-1] == "TX"

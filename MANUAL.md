@@ -20,10 +20,10 @@ and flashes it to your radio. Nothing is uploaded anywhere.
 |---|---|---|
 | HA1G | Tempest HA1G v1.2.0 | FW Ver `Tempest v1.2.0` |
 | HA1UV | Tempest HA1UV v1.2.0 | FW Ver `Tempest v1.2.0` |
-| HA2 | Tempest HA2 v1.2.0 | `Tempest v1.2.0` |
+| HA2 | Tempest HA2 v1.2.1 | `Tempest v1.2.1` |
 
-The boot screen also shows the release: `v1.2.0 (stock V1.01.14.002)` on the HA1G and HA1UV,
-`v1.2.0 (V1.00.07.007)` on the HA2.
+Each radio has its own version: a fix for one radio raises only that radio's version. The boot screen also shows
+the release: `v1.2.0 (stock V1.01.14.002)` on the HA1G and HA1UV, `v1.2.1 (V1.00.07.007)` on the HA2.
 Your channels and settings are kept, and CHIRP and the Retevis CPS still recognize the radio.
 
 ## What you need
@@ -48,11 +48,11 @@ Use the file for your own radio. The files are all different.
 2. Open the flasher link above.
 3. Choose your radio's stock `.bin` (see the table above). You should see the green ticks:
    stock file confirmed, and the patched file with its name and sha256 (checked against the release).
-4. Under **Flash**, keep **Tempest v1.2.0 (newest)**.
+4. Under **Flash**, keep the newest version (**Tempest v1.2.0** on the HA1G and HA1UV, **Tempest v1.2.1** on the HA2).
 5. Click **Select COM port** and choose the cable.
 6. Turn the radio off. Hold **PTT + SK1** (HA1G, HA1UV) or **PTT + PF1** (HA2, the LED turns red) while
    turning it on (update mode).
-7. Click **Flash Tempest v1.2.0** and wait for "done" (about a minute; the HA2 takes about two).
+7. Click **Flash Tempest v1.2.0** (HA2: **Flash Tempest v1.2.1**) and wait for "done" (about a minute; the HA2 takes about two).
 8. Check Menu → Radio Information.
 
 If something fails, click **Save log**. The radio stays in update mode, so you can just flash again.
@@ -61,9 +61,9 @@ HA2) and stops before writing if not.
 
 ## Go back to the previous version
 
-If the new version gives you trouble, choose your stock file again and pick **Tempest v1.1.0 (previous
-version, to go back)** under **Flash** (HA1G and HA1UV). Then flash as above. The HA2's first release is
-v1.2.0, so it has no previous version; use **Return to stock** instead.
+If the new version gives you trouble, choose your stock file again and pick the previous version under
+**Flash** (marked "previous version, to go back"): **Tempest v1.1.0** on the HA1G and HA1UV, **Tempest v1.2.0**
+on the HA2. Then flash as above.
 
 ## Return to stock
 
@@ -183,7 +183,7 @@ The HA2 gets the same features. What differs:
   the tone tag, the meter labels and the battery voltage).
 - **Boot screen:** the Tempest logo replaces the factory picture; a boot picture you upload with the CPS is shown as
   on stock.
-- **Radio Information** shows `Tempest v1.2.0`; the boot screen `v1.2.0 (V1.00.07.007)`.
+- **Radio Information** shows `Tempest v1.2.1`; the boot screen `v1.2.1 (V1.00.07.007)`.
 - **Return to stock** works the same; the stock file is `HA2_appV1.00.07.007_1111.bin`.
 
 HA2 fixes:
@@ -191,6 +191,8 @@ HA2 fixes:
   ends, so the squelch closes quickly instead of playing a burst of noise.
 - **TX tone tag with reverse:** with reverse on, the transmitting card's tag shows the tone the radio actually sends
   (the channel's RX tone).
+- **TX power bar** (v1.2.1): while you transmit, the bar shows the power level set for the channel or VFO. In
+  v1.2.0 it showed Low at every setting; that was the display only, the radio always transmitted at the set power.
 
 ## Source code
 

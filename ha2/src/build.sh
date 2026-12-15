@@ -14,11 +14,11 @@ for a in "$2" "$3"; do case "$a" in --test) TEST=1;; "") ;; *) OUT=$a;; esac; do
 HERE=$(cd "$(dirname "$0")" && pwd); S=$HERE
 STOCK=$(cd "$(dirname "$STOCK")" && pwd)/$(basename "$STOCK")
 mkdir -p "$OUT"; OUT=$(cd "$OUT" && pwd)
-# Tempest HA2 v1.2.0: the default build of this folder (REV is its internal build number; it also sets the
-# state magic). The release is written as HA2_appV1.00.07.007_Tempest-v1.2.0.bin.
-REV=${TEMPEST_REV:-P005}; export TEMPEST_REV=$REV
-TEMPEST_SEMVER=${TEMPEST_SEMVER:-v1.2.0}
-RELEASE_SHA=cbedfdf2576da97b5d9f35f7ff4fdbc0c038c3d810869713568a210043e4aac1
+# Tempest HA2 v1.2.1: the default build of this folder (REV is its internal build number; it also sets the
+# state magic). The release is written as HA2_appV1.00.07.007_Tempest-v1.2.1.bin.
+REV=${TEMPEST_REV:-P007}; export TEMPEST_REV=$REV
+TEMPEST_SEMVER=${TEMPEST_SEMVER:-v1.2.1}
+RELEASE_SHA=bccc14b7fcc68cc8932f91eea74aa430c0aa947e31658d7c03babfa4d9ca71a9
 # Release build (TEMPEST_REV, TEMPEST_SEMVER=vX.Y.Z) -> HA2_appV1.00.07.007_Tempest-vX.Y.Z.bin, Radio Information "Tempest v1.2.0",
 # boot logo "v1.2.0 (V1.00.07.007)" (with "stock " it would not fit the 160 px screen), state magic 'TP01'. Test builds (Dnnn) are unchanged.
 LABEL=$REV
@@ -41,7 +41,7 @@ if [ $TEST = 1 ]; then
   (cd "$S" && python3 tools/verify_ha2.py "$STOCK" "$B" > "$OUT/test.log" 2>&1) && tail -1 "$OUT/test.log" \
     || { tail -30 "$OUT/test.log"; echo "FAIL: verify_ha2.py" >&2; exit 1; }
 fi
-if [ "$REV" = P005 ]; then
+if [ "$REV" = P007 ]; then
   [ "$got" = "$RELEASE_SHA" ] || { echo "FAIL: $(basename "$B") sha256 $got, expected $RELEASE_SHA" >&2; exit 1; }
-  echo "Built $B (identical to release ha2-v1.2.0)."
+  echo "Built $B (identical to release ha2-v1.2.1)."
 fi

@@ -489,12 +489,15 @@ static char vfo_letter(void){
   if (S->rx && S->last) for (u32 i = 0; i < S->layout && i < 3; i++) if (vfo_hz(RP, i) == S->last){ v = i; break; }
   return (char)('A' + (v < 3 ? v : 0));
 }
-/* D013: TX strip, as Tempest v1.1.0 on the HA1G. Power level = channel record byte 0x1d bits 7-6
-   (0 Low, 1 Middle, 2 High, 3 Ultra High, read by the stock TX set-up 0x0800f0ac); battery = raw ADC at
+/* D013: TX strip, as Tempest v1.1.0 on the HA1G. Power level = channel record byte 0x0f bits 3-2
+   (0 Low, 1 Middle, 2 High, 3 Ultra High; the stock TX start prints it as "Tx:Power=%d" at 0x08060f70, as the HA1
+   strip reads it). Up to HA2 v1.2.0 this read byte 0x1d bits 7-6, which is txPermit (stock 0x0800f0ac
+   prints "pchnlCfg->txPermit_Set"), so the strip showed L on most channels; display only, TX power was never
+   touched (fixed in HA2 v1.2.1). Battery = raw ADC at
    RP+0x14 (battery task 0x08025054) with the stock calibration (0x080224f0, "MNOP" block at 0x200029fb) and
    the stock scale (0x08024328): V = raw*3.288/4096*302/82 + 0.1 */
 /* D016: the record of the radio context the tick gets (S->ctx, as chan_hz), not RP: D015 read RP+0x1b6 and always showed L */
-static u32 tx_pw(void){ const u8 *ch = S->ctx ? (const u8 *)rd32(S->ctx + 0x1b6) : 0; return ch ? ch[0x1d] >> 6 : 2; }
+static u32 tx_pw(void){ const u8 *ch = S->ctx ? (const u8 *)rd32(S->ctx + 0x1b6) : 0; return ch ? (ch[0x0f] >> 2) & 3 : 2; }
 static u32 batt_mv(void){
   u32 raw = RP[0x14] | (RP[0x15] << 8);
   const u8 *c = (const u8 *)0x200029fb;

@@ -62,4 +62,4 @@ These depend on the stock firmware of each radio. Mark - if that radio's stock d
 | Browser flasher that patches your own stock file | v1.0.0 | v1.1.0 | v1.2.0 |
 | Return to stock from the flasher | v1.0.0 | v1.1.0 | v1.2.0 |
 | Source with a script that rebuilds the release | v1.0.0 | v1.1.0 | v1.2.0 |
-| Flasher can go back to the previous release | v1.2.0 | v1.2.0 | - (first release) |
+| Flasher can go back to the previous release | v1.2.0 | v1.2.0 | v1.2.1 |
